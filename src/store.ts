@@ -46,6 +46,7 @@ export interface AppState {
   spaceLabel: { ru: string; uz: string };
   volumes: Volume[];
   unitSpawns: Record<string, { x: number; z: number }>;
+  walkResume: { x: number; z: number } | null;
 }
 
 const DEFAULT_ROOM: Room = { width: 400, length: 500, height: 270 };
@@ -88,6 +89,7 @@ export class Store {
       spaceLabel: { ru: 'Квартира', uz: 'Kvartira' },
       volumes: [],
       unitSpawns: {},
+      walkResume: null,
     };
     this.loadLivingFloor(firstUnit.floor, false, 'unit', firstUnit.id);
   }
@@ -413,6 +415,7 @@ export class Store {
     this.state.spaceLabel = bp.label;
     this.state.volumes = [];
     this.state.unitSpawns = {};
+    this.state.walkResume = null;
     if (!keepWalk) this.state.walkMode = false;
     this.state.violations = {};
   }
@@ -523,7 +526,27 @@ export class Store {
     else if (spawn === 'stair-mid') this.state.spawn = { ...world.stairMidSpawn };
     else this.state.spawn = { ...world.corridorSpawn };
     if (!keepWalk) this.state.walkMode = false;
+    this.state.walkResume = null;
     this.recheckAll();
+  }
+
+  climbStairs(dir: 1 | -1): void {
+    const dest = this.state.walkFloor + dir;
+    if (dest < 1) {
+      this.loadParking(true);
+      this.emit();
+      return;
+    }
+    if (dest > this.state.building.floors) return;
+    this.loadLivingFloor(dest, true, 'stair-mid');
+    const st = this.state.volumes.find((v) => v.kind === 'stairs');
+    if (st) {
+      this.state.walkResume = {
+        x: st.x + st.w * (dir > 0 ? 0.22 : 0.78),
+        z: st.z + st.l * 0.38,
+      };
+    }
+    this.emit();
   }
 
   footprintOf(p: Placement): { w: number; l: number } {

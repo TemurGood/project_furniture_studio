@@ -9,7 +9,7 @@ import { createFurnitureMesh, disposeFurnitureGroup } from './furnitureMeshes';
 import { nearDoor, resolveWalk } from '../building/walkCollide';
 import type { InteriorWall, Zone } from '../building/types';
 import type { DoorDef } from '../building/doors';
-import { addStairMesh, addZoneFixtures, parkingCars } from './fixtures';
+import { addCorridorDecor, addStairMesh, addZoneFixtures, parkingCars, stairSurfaceY } from './fixtures';
 import {
   asphaltTexture,
   bathTileTexture,
@@ -266,6 +266,8 @@ export class RoomScene {
     this.addInteriorWalls(this.store.state.interiorWalls, h, zones);
     if (walkSpace === 'unit') this.addWindows(w, l, h);
     for (const z of zones) addZoneFixtures(this.roomGroup, z);
+    const corr = volumes.find((v) => v.kind === 'corridor');
+    if (corr) addCorridorDecor(this.roomGroup, corr, mulberry(this.store.state.walkFloor * 91 + 4));
     this.buildDoors(doors, h);
     if (walkSpace === 'stairs') addStairMesh(this.roomGroup, l, w);
     const stairVol = volumes.find((v) => v.kind === 'stairs');
@@ -477,20 +479,34 @@ export class RoomScene {
 
   private buildDoors(doors: DoorDef[], heightM: number): void {
     const wood = new THREE.MeshStandardMaterial({ color: 0x6a4e3a, roughness: 0.55 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.28, metalness: 0.78 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc5c8cc, roughness: 0.22, metalness: 0.85 });
     const handle = new THREE.MeshStandardMaterial({ color: 0xc9c4b0, metalness: 0.7, roughness: 0.3 });
     this.doorMeshes.clear();
     for (const d of doors) {
       const g = new THREE.Group();
       const leafW = cmToM(d.width) * 0.96;
       const leafH = Math.min(2.12, heightM * 0.88);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.05), wood);
-      leaf.position.set(leafW / 2, leafH / 2, 0);
-      leaf.castShadow = true;
-      g.add(leaf);
-      const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), handle);
-      kn.position.set(leafW - 0.12, leafH * 0.5, 0.04);
-      g.add(kn);
-      g.position.set(cmToM(d.x) - (d.axis === 'x' ? leafW / 2 : 0), 0, cmToM(d.z) - (d.axis === 'z' ? 0 : 0));
+      if (d.kind === 'elevator') {
+        const hw = leafW / 2;
+        const left = new THREE.Mesh(new THREE.BoxGeometry(hw, leafH, 0.06), steel);
+        left.position.set(hw / 2, leafH / 2, 0);
+        const right = new THREE.Mesh(new THREE.BoxGeometry(hw, leafH, 0.06), steel);
+        right.position.set(hw + hw / 2, leafH / 2, 0);
+        g.add(left, right);
+        g.userData.slide = true;
+        g.userData.half = hw;
+      } else {
+        const mat = d.kind === 'unit' || d.kind === 'entry' ? metal : wood;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, d.kind === 'unit' ? 0.06 : 0.05), mat);
+        leaf.position.set(leafW / 2, leafH / 2, 0);
+        leaf.castShadow = true;
+        g.add(leaf);
+        const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), handle);
+        kn.position.set(leafW - 0.12, leafH * 0.5, 0.04);
+        g.add(kn);
+      }
+      g.position.set(cmToM(d.x) - (d.axis === 'x' ? leafW / 2 : 0), 0, cmToM(d.z));
       if (d.axis === 'z') {
         g.position.set(cmToM(d.x), 0, cmToM(d.z) - leafW / 2);
         g.rotation.y = Math.PI / 2;
@@ -507,9 +523,46 @@ export class RoomScene {
     for (const d of this.store.state.doors) {
       const g = this.doorMeshes.get(d.id);
       if (!g) continue;
+      if (g.userData.slide) {
+        const hw = g.userData.half as number;
+        const slide = d.open ? hw * 0.92 : 0;
+        const left = g.children[0];
+        const right = g.children[1];
+        if (left) left.position.x = hw / 2 - slide;
+        if (right) right.position.x = hw + hw / 2 + slide;
+        continue;
+      }
       const open = d.open ? (d.hinge * Math.PI) / 1.7 : 0;
       if (g.userData.axis === 'z') g.rotation.y = Math.PI / 2 + open;
       else g.rotation.y = open;
+    }
+  }
+
+  private checkStairClimb(
+    xM: number,
+    zM: number,
+    st: { x: number; z: number; w: number; l: number },
+  ): void {
+    if (this.portalCool > 0) return;
+    const lx = xM - cmToM(st.x);
+    const lz = zM - cmToM(st.z);
+    const w = cmToM(st.w);
+    const l = cmToM(st.l);
+    const y = stairSurfaceY(xM, zM, st);
+    const south = lz > l - 1.05;
+    const lang = this.store.state.lang;
+    const floor = this.store.state.walkFloor;
+    if (south && lx > w * 0.55 && y > 2.35) {
+      if (floor >= this.store.state.building.floors) return;
+      this.prompt = t(lang, 'walk.stairUp', { n: floor + 1 });
+      this.portalCool = 1.6;
+      this.store.climbStairs(1);
+      return;
+    }
+    if (south && lx < w * 0.45 && y < 0.55) {
+      this.prompt = floor === 1 ? t(lang, 'walk.toParking') : t(lang, 'walk.stairDown', { n: floor - 1 });
+      this.portalCool = 1.6;
+      this.store.climbStairs(-1);
     }
   }
 
@@ -630,7 +683,11 @@ export class RoomScene {
       const walking = this.store.state.walkMode;
       this.roomKey = key;
       this.rebuildRoom();
-      if (walking) this.placeAtSpawn();
+      const resume = this.store.state.walkResume;
+      if (walking && resume) {
+        this.camera.position.set(cmToM(resume.x), cmToM(this.store.state.userHeightCm), cmToM(resume.z));
+        this.store.state.walkResume = null;
+      } else if (walking) this.placeAtSpawn();
       else this.frameRoom();
     }
     this.syncFurniture();
@@ -670,7 +727,16 @@ export class RoomScene {
       );
       this.camera.position.x = resolved.x;
       this.camera.position.z = resolved.z;
-      this.camera.position.y = cmToM(userHeightCm);
+      const stairs = volumes.find((v) => v.kind === 'stairs');
+      const onStairs =
+        stairs &&
+        resolved.x >= cmToM(stairs.x) &&
+        resolved.x <= cmToM(stairs.x + stairs.w) &&
+        resolved.z >= cmToM(stairs.z) &&
+        resolved.z <= cmToM(stairs.z + stairs.l);
+      const eye = cmToM(userHeightCm);
+      this.camera.position.y = onStairs && stairs ? eye + stairSurfaceY(resolved.x, resolved.z, stairs) : eye;
+      if (onStairs && stairs) this.checkStairClimb(resolved.x, resolved.z, stairs);
       const here = volumes.find(
         (v) =>
           v.kind === 'apt' &&

@@ -143,10 +143,12 @@ function splitEdge(
 
 function perimeterWalls(vol: Volume, doors: DoorDef[], t = 12): InteriorWall[] {
   const { x, z, w, l } = vol;
+  const skipWest = vol.kind === 'elevator';
+  const skipSouth = vol.kind === 'stairs';
   return [
     ...splitEdge(true, x, z, w, doors, t),
-    ...splitEdge(true, x, z + l, w, doors, t),
-    ...splitEdge(false, x, z, l, doors, t),
+    ...(skipSouth ? [] : splitEdge(true, x, z + l, w, doors, t)),
+    ...(skipWest ? [] : splitEdge(false, x, z, l, doors, t)),
     ...splitEdge(false, x + w, z, l, doors, t),
   ];
 }
@@ -313,32 +315,7 @@ export function buildFloorWorld(
     label: { ru: 'Лестница', uz: 'Zina' },
     open: true,
   });
-  if (floor < building.floors) {
-    doors.push({
-      id: `stair-up-${floor}`,
-      x: stairs.x + 140,
-      z: stairs.z,
-      width: 90,
-      axis: 'x',
-      hinge: 1,
-      kind: 'stair',
-      label: { ru: `↑ ${floor + 1}`, uz: `↑ ${floor + 1}` },
-      open: true,
-      portal: { space: 'stairs', floor: floor + 1, spawn: { x: 0, z: 0 } },
-    });
-  }
-  doors.push({
-    id: `stair-down-${floor}`,
-    x: stairs.x + 140,
-    z: stairs.z + stairs.l,
-    width: 90,
-    axis: 'x',
-    hinge: -1,
-    kind: 'stair',
-    label: { ru: floor === 1 ? '↓ P' : `↓ ${floor - 1}`, uz: floor === 1 ? '↓ P' : `↓ ${floor - 1}` },
-    open: true,
-    portal: { space: floor === 1 ? 'parking' : 'stairs', floor: floor === 1 ? 0 : floor - 1, spawn: { x: 0, z: 0 } },
-  });
+  // Floor change is walking the switchback, not a portal door.
 
   for (const v of volumes) {
     walls.push(...perimeterWalls(v, doors));
