@@ -4,10 +4,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Store } from '../store';
 import { cmToM } from '../units';
 import type { Placement } from '../types';
+import { createFurnitureMesh, disposeFurnitureGroup } from './furnitureMeshes';
 
 interface FurnMesh {
   group: THREE.Group;
-  boxMat: THREE.MeshStandardMaterial;
+  bodyMats: THREE.MeshStandardMaterial[];
+  baseColors: THREE.Color[];
 }
 
 export class RoomScene {
@@ -227,29 +229,14 @@ export class RoomScene {
     if (entry) return entry;
 
     const item = this.store.getCatalogItem(p.catalogId);
-    const color = new THREE.Color(item?.color ?? '#8B6914');
-    const boxMat = new THREE.MeshStandardMaterial({
-      color,
-      roughness: 0.7,
-      metalness: 0.05,
-    });
-    const group = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.position.y = 0.5;
-    group.add(mesh);
-
-    // Label edge for placeholder
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)),
-      new THREE.LineBasicMaterial({ color: 0x1c1410 }),
-    );
-    edges.position.y = 0.5;
-    group.add(edges);
-
-    this.scene.add(group);
-    entry = { group, boxMat };
+    const color = item?.color ?? '#8B6914';
+    const built = createFurnitureMesh(p.catalogId, color);
+    this.scene.add(built.group);
+    entry = {
+      group: built.group,
+      bodyMats: built.bodyMats,
+      baseColors: built.bodyMats.map((m) => m.color.clone()),
+    };
     this.furnMap.set(p.id, entry);
     return entry;
   }
@@ -262,7 +249,7 @@ export class RoomScene {
       if (!live.has(id)) {
         const entry = this.furnMap.get(id)!;
         this.scene.remove(entry.group);
-        entry.boxMat.dispose();
+        disposeFurnitureGroup(entry.group);
         this.furnMap.delete(id);
       }
     }
@@ -286,18 +273,19 @@ export class RoomScene {
       entry.group.scale.set(w, h, l);
 
       const bad = Boolean(violations[p.id]);
-      const item = this.store.getCatalogItem(p.catalogId);
-      const base = new THREE.Color(item?.color ?? '#8B6914');
-      if (bad) {
-        entry.boxMat.color.set('#B4281E');
-        entry.boxMat.emissive.set('#401010');
-        entry.boxMat.emissiveIntensity = 0.35;
-      } else {
-        entry.boxMat.color.copy(base);
-        entry.boxMat.emissive.set('#000000');
-        entry.boxMat.emissiveIntensity = 0;
+      for (let i = 0; i < entry.bodyMats.length; i++) {
+        const mat = entry.bodyMats[i]!;
+        if (bad) {
+          mat.color.set('#B4281E');
+          mat.emissive.set('#401010');
+          mat.emissiveIntensity = 0.35;
+        } else {
+          mat.color.copy(entry.baseColors[i]!);
+          mat.emissive.set('#000000');
+          mat.emissiveIntensity = 0;
+        }
+        mat.opacity = selectedId === p.id ? 1 : 0.95;
       }
-      entry.boxMat.opacity = selectedId === p.id ? 1 : 0.95;
     }
   }
 

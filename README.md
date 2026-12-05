@@ -29,8 +29,7 @@ npm run preview
 
 ## 3D models
 
-Prefer bundled `.glb` under `public/models/` referenced from catalog `model` paths.  
-When a model is missing, furniture renders as a **parametric box** and the UI shows a placeholder note (RU/UZ).
+Each catalog item has a **procedural low-poly** mesh (sofa with arms/back, bed with headboard, table with legs, etc.) built in Three.js — no CDN. Optional bundled `.glb` under `public/models/` via catalog `model` can replace these later.
 
 ## Deploy (Vercel)
 
