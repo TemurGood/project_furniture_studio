@@ -1,0 +1,86 @@
+import { defineConfig, type Plugin } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+const ORDERS_DIR = path.resolve(rootDir, 'orders');
+const ORDERS_FILE = path.join(ORDERS_DIR, 'orders.json');
+
+function ensureOrdersFile(): unknown[] {
+  if (!fs.existsSync(ORDERS_DIR)) {
+    fs.mkdirSync(ORDERS_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(ORDERS_FILE)) {
+    fs.writeFileSync(ORDERS_FILE, '[]\n', 'utf8');
+    return [];
+  }
+  try {
+    const raw = fs.readFileSync(ORDERS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function localOrdersApi(): Plugin {
+  return {
+    name: 'local-orders-api',
+    configureServer(server) {
+      server.middlewares.use('/api/orders', (req, res, next) => {
+        if (req.method === 'OPTIONS') {
+          res.statusCode = 204;
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+          res.end();
+          return;
+        }
+
+        if (req.method === 'GET') {
+          const orders = ensureOrdersFile();
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(orders));
+          return;
+        }
+
+        if (req.method === 'POST') {
+          const chunks: Buffer[] = [];
+          req.on('data', (chunk: Buffer) => chunks.push(chunk));
+          req.on('end', () => {
+            try {
+              const body = Buffer.concat(chunks).toString('utf8');
+              const order = JSON.parse(body);
+              const orders = ensureOrdersFile();
+              orders.push(order);
+              fs.writeFileSync(ORDERS_FILE, `${JSON.stringify(orders, null, 2)}\n`, 'utf8');
+              res.statusCode = 201;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: true, count: orders.length }));
+            } catch (err) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: false, error: String(err) }));
+            }
+          });
+          return;
+        }
+
+        next();
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [localOrdersApi()],
+  server: {
+    port: 5173,
+  },
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+  },
+});
