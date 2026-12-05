@@ -33,6 +33,7 @@ export interface FloorWorld {
   unitSpawns: Record<string, { x: number; z: number }>;
   stairUpSpawn: { x: number; z: number };
   stairDownSpawn: { x: number; z: number };
+  stairMidSpawn: { x: number; z: number };
 }
 
 type Xf = { ox: number; oz: number; rot: 0 | 180 };
@@ -356,6 +357,7 @@ export function buildFloorWorld(
     corridorSpawn: { x: 0, z: 0 },
     stairUpSpawn: { x: 0, z: 0 },
     stairDownSpawn: { x: 0, z: 0 },
+    stairMidSpawn: { x: 0, z: 0 },
     unitSpawns,
   };
   let minX = Infinity;
@@ -382,6 +384,7 @@ export function buildFloorWorld(
   pack.elevatorSpawn = { x: elevV.x + elevV.w / 2, z: elevV.z + elevV.l / 2 };
   pack.stairUpSpawn = { x: stV.x + stV.w / 2, z: stV.z + 90 };
   pack.stairDownSpawn = { x: stV.x + stV.w / 2, z: stV.z + stV.l - 90 };
+  pack.stairMidSpawn = { x: stV.x + stV.w / 2, z: stV.z + stV.l / 2 };
   const focus = focusUnitId ? pack.unitSpawns[focusUnitId] : undefined;
   pack.spawn = focus ?? pack.corridorSpawn;
 

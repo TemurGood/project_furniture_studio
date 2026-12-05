@@ -383,18 +383,17 @@ export class Store {
     const p = door.portal;
     if (!p) return;
     const keep = this.state.walkMode;
-    const from = this.state.walkFloor;
-    const dest = p.floor ?? from;
+    const dest = p.floor ?? this.state.walkFloor;
     if (p.space === 'parking' || dest === 0) {
       this.loadParking(keep);
       if (p.spawn) this.state.spawn = { ...p.spawn };
       this.emit();
       return;
     }
-    let spawn: 'unit' | 'corridor' | 'elevator' | 'stair-up' | 'stair-down' = 'corridor';
+    let spawn: 'unit' | 'corridor' | 'elevator' | 'stair-up' | 'stair-down' | 'stair-mid' = 'corridor';
     if (p.space === 'elevator') spawn = 'elevator';
     else if (p.space === 'unit') spawn = 'unit';
-    else if (p.space === 'stairs' || p.space === 'floor') spawn = dest > from ? 'stair-up' : 'stair-down';
+    else if (p.space === 'stairs' || p.space === 'floor') spawn = 'stair-mid';
     this.loadLivingFloor(dest, keep, spawn, p.unitId);
     this.emit();
   }
@@ -430,20 +429,62 @@ export class Store {
   }
 
   inElevator(xM: number, zM: number): boolean {
-    const v = this.state.volumes.find((vol) => vol.kind === 'elevator');
-    if (!v) return this.state.walkSpace === 'elevator';
-    return (
-      xM >= cmToM(v.x) &&
-      xM <= cmToM(v.x + v.w) &&
-      zM >= cmToM(v.z) &&
-      zM <= cmToM(v.z + v.l)
+    return this.volumeAt(xM, zM)?.kind === 'elevator' || this.state.walkSpace === 'elevator';
+  }
+
+  volumeAt(xM: number, zM: number): Volume | undefined {
+    const pad = 0.04;
+    return this.state.volumes.find(
+      (v) =>
+        xM >= cmToM(v.x) - pad &&
+        xM <= cmToM(v.x + v.w) + pad &&
+        zM >= cmToM(v.z) - pad &&
+        zM <= cmToM(v.z + v.l) + pad,
     );
+  }
+
+  walkLocation(xM: number, zM: number): { title: string; detail: string } {
+    const lang = this.state.lang;
+    const floor = this.state.walkFloor;
+    const floorTxt =
+      floor === 0
+        ? t(lang, 'hud.parking')
+        : t(lang, 'hud.floor', { n: floor });
+    const vol = this.volumeAt(xM, zM);
+    const zone = this.state.zones
+      .filter(
+        (z) =>
+          xM >= cmToM(z.x) &&
+          xM <= cmToM(z.x + z.w) &&
+          zM >= cmToM(z.z) &&
+          zM <= cmToM(z.z + z.l),
+      )
+      .sort((a, b) => a.w * a.l - b.w * b.l)[0];
+    if (this.state.walkSpace === 'parking' || vol?.kind === 'parking') {
+      return { title: floorTxt, detail: t(lang, 'hud.parking') };
+    }
+    if (vol?.kind === 'elevator') {
+      return { title: floorTxt, detail: t(lang, 'hud.elevator') };
+    }
+    if (vol?.kind === 'stairs') {
+      return { title: floorTxt, detail: t(lang, 'hud.stairs') };
+    }
+    if (vol?.kind === 'apt' && vol.unitId) {
+      const unit = this.state.building.units.find((u) => u.id === vol.unitId);
+      const apt = unit ? t(lang, 'hud.apt', { n: unit.number }) : t(lang, 'hud.apt', { n: vol.unitId });
+      const room = zone ? zone.name[lang] : t(lang, 'hud.inside');
+      return { title: `${floorTxt} · ${apt}`, detail: room };
+    }
+    if (vol?.kind === 'corridor') {
+      return { title: floorTxt, detail: t(lang, 'hud.corridor') };
+    }
+    return { title: floorTxt, detail: this.state.spaceLabel[lang] };
   }
 
   private loadLivingFloor(
     floor: number,
     keepWalk: boolean,
-    spawn: 'unit' | 'corridor' | 'elevator' | 'stair-up' | 'stair-down',
+    spawn: 'unit' | 'corridor' | 'elevator' | 'stair-up' | 'stair-down' | 'stair-mid',
     unitId?: string,
   ): void {
     const f = Math.max(1, Math.min(this.state.building.floors, floor));
@@ -466,6 +507,7 @@ export class Store {
     else if (spawn === 'elevator') this.state.spawn = { ...world.elevatorSpawn };
     else if (spawn === 'stair-up') this.state.spawn = { ...world.stairUpSpawn };
     else if (spawn === 'stair-down') this.state.spawn = { ...world.stairDownSpawn };
+    else if (spawn === 'stair-mid') this.state.spawn = { ...world.stairMidSpawn };
     else this.state.spawn = { ...world.corridorSpawn };
     if (!keepWalk) this.state.walkMode = false;
     this.recheckAll();
