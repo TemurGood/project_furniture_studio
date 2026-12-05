@@ -6,6 +6,9 @@ import { CanvasPlan } from './plan2d/canvasPlan';
 import { RoomScene } from './scene3d/roomScene';
 import { ToastStack } from './ui/toasts';
 import { downloadOrderJson, buildOrder, submitOrder } from './ui/orders';
+import { renderFloorPlate } from './ui/towerPlate';
+import { facadeLabel } from './building/generate';
+import { roomsLabel } from './building/layouts';
 
 async function loadCatalog(): Promise<CatalogFile> {
   const res = await fetch('/data/catalog.json');
@@ -64,10 +67,20 @@ async function boot(): Promise<void> {
   const exitBtn = el('button', { type: 'button', className: 'ghost' });
   exitBtn.hidden = true;
 
+  const towerTitle = el('h2', { className: 'section-title' });
+  const floorLabel = el('label', { className: 'floor-label' });
+  const floorStrip = el('div', { className: 'floor-strip' });
+  const plateHost = el('div', { className: 'plate-host' });
+  const unitMeta = el('div', { className: 'unit-meta' });
+  const towerHint = el('p', { className: 'hint' });
+
   const roomTitle = el('h2', { className: 'section-title' });
   const roomW = numInput('room-w', store.state.room.width, 100, 2000);
   const roomL = numInput('room-l', store.state.room.length, 100, 2000);
   const roomH = numInput('room-h', store.state.room.height, 200, 500);
+  roomW.disabled = true;
+  roomL.disabled = true;
+  roomH.disabled = true;
   const labW = el('label', {}, ['', roomW]);
   const labL = el('label', {}, ['', roomL]);
   const labH = el('label', {}, ['', roomH]);
@@ -128,6 +141,14 @@ async function boot(): Promise<void> {
     ]),
     el('div', { className: 'shell' }, [
       el('aside', { className: 'sidebar' }, [
+        el('section', { className: 'tower-section' }, [
+          towerTitle,
+          floorLabel,
+          floorStrip,
+          plateHost,
+          unitMeta,
+          towerHint,
+        ]),
         el('section', {}, [
           roomTitle,
           el('div', { className: 'field-row' }, [labW, labL, labH]),
@@ -210,6 +231,9 @@ async function boot(): Promise<void> {
     heightLabel.childNodes[0].textContent = t(lang, 'userHeight');
     enterBtn.textContent = t(lang, 'enterRoom');
     exitBtn.textContent = t(lang, 'exitRoom');
+    towerTitle.textContent = t(lang, 'tower');
+    floorLabel.textContent = t(lang, 'tower.floor');
+    towerHint.textContent = t(lang, 'tower.hint');
     roomTitle.textContent = t(lang, 'room');
     labW.childNodes[0].textContent = t(lang, 'room.width');
     labL.childNodes[0].textContent = t(lang, 'room.length');
@@ -228,7 +252,7 @@ async function boot(): Promise<void> {
     removeBtn.textContent = t(lang, 'remove');
     placeholderNote.textContent = t(lang, 'placeholder.model');
     hint.textContent = t(lang, 'hint.keys');
-    orderTitle.textContent = t(lang, 'order');
+    orderTitle.textContent = t(lang, 'order.unit');
     labContact.childNodes[0].textContent = t(lang, 'order.contact');
     labNote.childNodes[0].textContent = t(lang, 'order.note');
     submitBtn.textContent = t(lang, 'order.submit');
@@ -241,6 +265,41 @@ async function boot(): Promise<void> {
     void (root as HTMLElement).offsetWidth;
     root.classList.add('fade-lang');
     renderCatalog();
+    renderTower();
+  }
+
+  function renderTower(): void {
+    const lang = store.state.lang;
+    const { building, selectedFloor, selectedUnitId } = store.state;
+    floorStrip.replaceChildren();
+    for (let f = building.floors; f >= 1; f--) {
+      const btn = el('button', {
+        type: 'button',
+        className: `floor-btn${f === selectedFloor ? ' active' : ''}`,
+        text: String(f),
+      });
+      btn.addEventListener('click', () => store.setFloor(f));
+      floorStrip.append(btn);
+    }
+    renderFloorPlate(plateHost, building, selectedFloor, selectedUnitId, lang, (id) =>
+      store.selectUnit(id),
+    );
+    const unit = store.getSelectedUnit();
+    unitMeta.replaceChildren();
+    if (unit) {
+      const pos = unit.slot.corner ? t(lang, 'tower.corner') : t(lang, 'tower.mid');
+      unitMeta.append(
+        el('div', { className: 'unit-line', text: `${t(lang, 'tower.unit')} ${unit.number}` }),
+        el('div', {
+          className: 'unit-line',
+          text: `${roomsLabel(unit.rooms, lang)} · ${pos} · ${unit.areaM2} m²`,
+        }),
+        el('div', {
+          className: 'unit-line muted',
+          text: `${t(lang, 'tower.facade')}: ${facadeLabel(unit.slot.facades, lang)}`,
+        }),
+      );
+    }
   }
 
   function syncSelectedFields(): void {
@@ -275,6 +334,7 @@ async function boot(): Promise<void> {
     roomW.value = String(store.state.room.width);
     roomL.value = String(store.state.room.length);
     roomH.value = String(store.state.room.height);
+    renderTower();
 
     // Toast new violations for selected / last changed
     const { violations, selectedId } = store.state;

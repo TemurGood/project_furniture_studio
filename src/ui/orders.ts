@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import type { ToastStack } from './toasts';
 
 export function buildOrder(store: Store, contact: string, note: string): Order {
+  const unit = store.getSelectedUnit();
   return {
     createdAt: new Date().toISOString(),
     lang: store.state.lang,
@@ -12,6 +13,15 @@ export function buildOrder(store: Store, contact: string, note: string): Order {
     placements: store.state.placements.map((p) => ({ ...p, size: { ...p.size } })),
     contact: contact.trim() || undefined,
     note: note.trim() || undefined,
+    apartment: unit
+      ? {
+          number: unit.number,
+          floor: unit.floor,
+          rooms: unit.rooms,
+          areaM2: unit.areaM2,
+          corner: unit.slot.corner,
+        }
+      : undefined,
   };
 }
 

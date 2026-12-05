@@ -12,6 +12,8 @@ import { findPlace } from './collide/findPlace';
 import { footprint, nextRotation } from './collide/aabb';
 import { snapCm, uid } from './units';
 import { loadLang, saveLang, t } from './i18n';
+import type { ApartmentUnit, Building, Facade, InteriorWall, Zone } from './building/types';
+import { generateBuilding } from './building/generate';
 
 export type Listener = () => void;
 
@@ -27,6 +29,13 @@ export interface AppState {
   violations: Record<string, CollisionReason>;
   walkMode: boolean;
   placeholderNote: boolean;
+  building: Building;
+  selectedFloor: number;
+  selectedUnitId: string | null;
+  interiorWalls: InteriorWall[];
+  zones: Zone[];
+  facades: Facade[];
+  spawn: { x: number; z: number };
 }
 
 const DEFAULT_ROOM: Room = { width: 400, length: 500, height: 270 };
@@ -42,6 +51,8 @@ export class Store {
 
   constructor(catalog: CatalogItem[]) {
     const first = catalog[0];
+    const building = generateBuilding();
+    const firstUnit = building.units[0]!;
     this.state = {
       lang: loadLang(),
       room: { ...DEFAULT_ROOM },
@@ -54,7 +65,15 @@ export class Store {
       violations: {},
       walkMode: false,
       placeholderNote: true,
+      building,
+      selectedFloor: 1,
+      selectedUnitId: firstUnit.id,
+      interiorWalls: [],
+      zones: [],
+      facades: [...firstUnit.slot.facades],
+      spawn: { x: 80, z: 80 },
     };
+    this.applyUnit(firstUnit, false);
   }
 
   subscribe(fn: Listener): () => void {
@@ -265,6 +284,49 @@ export class Store {
 
   nameOf(catalogId: string): string {
     return catalogName(this.state.catalog, catalogId, this.state.lang);
+  }
+
+  getSelectedUnit(): ApartmentUnit | undefined {
+    return this.state.building.units.find((u) => u.id === this.state.selectedUnitId);
+  }
+
+  setFloor(floor: number): void {
+    const f = Math.max(1, Math.min(this.state.building.floors, Math.round(floor)));
+    this.state.selectedFloor = f;
+    this.emit();
+  }
+
+  selectUnit(id: string): void {
+    const unit = this.state.building.units.find((u) => u.id === id);
+    if (!unit) return;
+    this.state.selectedFloor = unit.floor;
+    this.state.selectedUnitId = unit.id;
+    this.applyUnit(unit, true);
+  }
+
+  private applyUnit(unit: ApartmentUnit, emit: boolean): void {
+    const { layout } = unit;
+    this.state.room = { ...layout.room };
+    this.state.interiorWalls = layout.walls;
+    this.state.zones = layout.zones;
+    this.state.facades = [...unit.slot.facades];
+    this.state.spawn = { ...layout.spawn };
+    this.state.placements = layout.furniture.map((spec, i) => {
+      const item = this.state.catalog.find((c) => c.id === spec.catalogId);
+      const size = spec.size ?? (item ? { ...item.defaultSize } : { width: 80, height: 80, length: 80 });
+      return {
+        id: `${unit.id}-${spec.catalogId}-${i}`,
+        catalogId: spec.catalogId,
+        size,
+        x: snapCm(spec.x),
+        z: snapCm(spec.z),
+        rotation: spec.rotation,
+      };
+    });
+    this.state.selectedId = null;
+    this.state.walkMode = false;
+    this.recheckAll();
+    if (emit) this.emit();
   }
 
   footprintOf(p: Placement): { w: number; l: number } {

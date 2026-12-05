@@ -44,6 +44,13 @@ export interface Order {
   placements: Placement[];
   note?: string;
   contact?: string;
+  apartment?: {
+    number: string;
+    floor: number;
+    rooms: number;
+    areaM2: number;
+    corner: boolean;
+  };
 }
 
 export interface AABB {
