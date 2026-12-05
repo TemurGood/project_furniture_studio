@@ -43,6 +43,19 @@ export function addZoneFixtures(parent: THREE.Group, zone: Zone): void {
   }
 }
 
+export const STAIR_RISE = 2.85;
+
+export function stairSurfaceY(xM: number, zM: number, vol: { x: number; z: number; w: number; l: number }): number {
+  const lx = xM - cmToM(vol.x);
+  const lz = zM - cmToM(vol.z);
+  const w = cmToM(vol.w);
+  const l = Math.max(0.2, cmToM(vol.l));
+  const tn = 1 - Math.max(0, Math.min(1, lz / l));
+  const ts = Math.max(0, Math.min(1, lz / l));
+  if (lx < w * 0.5) return tn * (STAIR_RISE / 2);
+  return STAIR_RISE / 2 + ts * (STAIR_RISE / 2);
+}
+
 export function addStairMesh(
   parent: THREE.Group,
   lengthM: number,
@@ -50,15 +63,81 @@ export function addStairMesh(
   originX = 0,
   originZ = 0,
 ): void {
-  const wood = new THREE.MeshStandardMaterial({ color: 0x7a6550, roughness: 0.7 });
-  const steps = 14;
+  const stone = new THREE.MeshStandardMaterial({ color: 0x8a8176, roughness: 0.72 });
+  const rail = new THREE.MeshStandardMaterial({ color: 0x3a3530, roughness: 0.45, metalness: 0.35 });
+  const steps = 12;
+  const run = widthM * 0.42;
   const stepL = lengthM / steps;
-  const stepH = 0.16;
+  const half = STAIR_RISE / 2;
   for (let i = 0; i < steps; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(widthM * 0.85, stepH, stepL * 0.92), wood);
-    m.position.set(originX + widthM / 2, stepH / 2 + i * 0.02, originZ + stepL * (i + 0.5));
-    m.receiveShadow = true;
-    parent.add(m);
+    const y0 = ((i + 0.5) / steps) * half;
+    const zNorth = originZ + stepL * (steps - i - 0.5);
+    const west = new THREE.Mesh(new THREE.BoxGeometry(run, 0.14, stepL * 0.9), stone);
+    west.position.set(originX + run / 2 + 0.08, y0, zNorth);
+    west.receiveShadow = true;
+    parent.add(west);
+    const y1 = half + ((i + 0.5) / steps) * half;
+    const zSouth = originZ + stepL * (i + 0.5);
+    const east = new THREE.Mesh(new THREE.BoxGeometry(run, 0.14, stepL * 0.9), stone);
+    east.position.set(originX + widthM - run / 2 - 0.08, y1, zSouth);
+    east.receiveShadow = true;
+    parent.add(east);
+  }
+  const land = new THREE.Mesh(new THREE.BoxGeometry(widthM * 0.92, 0.12, 0.7), stone);
+  land.position.set(originX + widthM / 2, half, originZ + 0.4);
+  land.receiveShadow = true;
+  parent.add(land);
+  const divider = new THREE.Mesh(new THREE.BoxGeometry(0.08, STAIR_RISE + 0.2, lengthM * 0.88), rail);
+  divider.position.set(originX + widthM / 2, (STAIR_RISE + 0.2) / 2, originZ + lengthM * 0.48);
+  parent.add(divider);
+}
+
+export function addCorridorDecor(
+  parent: THREE.Group,
+  corr: { x: number; z: number; w: number; l: number },
+  rnd: () => number,
+): void {
+  const x0 = cmToM(corr.x);
+  const z0 = cmToM(corr.z);
+  const w = cmToM(corr.w);
+  const l = cmToM(corr.l);
+  const runner = new THREE.Mesh(
+    new THREE.PlaneGeometry(w * 0.34, l * 0.88),
+    new THREE.MeshStandardMaterial({ color: 0x6b3a32, roughness: 0.85 }),
+  );
+  runner.rotation.x = -Math.PI / 2;
+  runner.position.set(x0 + w / 2, 0.02, z0 + l / 2);
+  parent.add(runner);
+
+  const pot = new THREE.MeshStandardMaterial({ color: 0x6a4a3a, roughness: 0.7 });
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x3d6b4f, roughness: 0.55 });
+  const frame = new THREE.MeshStandardMaterial({ color: 0xc9b07a, roughness: 0.4, metalness: 0.25 });
+  const paints = [0x7a5a48, 0x4a5c6b, 0x8a6a4a, 0x5c4a62];
+  const plants = Math.max(3, Math.floor(w / 4.2));
+  for (let i = 0; i < plants; i++) {
+    const t = (i + 0.5) / plants;
+    const x = x0 + w * t;
+    const z = z0 + (i % 2 === 0 ? 0.45 : l - 0.45);
+    const g = new THREE.Group();
+    box(g, 0.28, 0.32, 0.28, 0, 0.16, 0, pot);
+    box(g, 0.08, 0.55, 0.08, 0, 0.55, 0, leaf);
+    box(g, 0.42, 0.22, 0.18, 0, 0.82, 0, leaf);
+    box(g, 0.18, 0.28, 0.36, 0.05, 0.78, 0.02, leaf);
+    g.position.set(x, 0, z);
+    parent.add(g);
+  }
+  const pics = Math.max(4, Math.floor(w / 3.2));
+  for (let i = 0; i < pics; i++) {
+    const t = (i + 0.6) / pics;
+    const x = x0 + w * t;
+    const z = z0 + (i % 2 === 0 ? 0.08 : l - 0.08);
+    const pw = 0.7 + rnd() * 0.25;
+    const ph = 0.5 + rnd() * 0.2;
+    const g = new THREE.Group();
+    box(g, pw + 0.06, ph + 0.06, 0.03, 0, 0, 0, frame);
+    box(g, pw, ph, 0.04, 0, 0, 0.01, new THREE.MeshStandardMaterial({ color: paints[i % paints.length], roughness: 0.6 }));
+    g.position.set(x, 1.55, z);
+    parent.add(g);
   }
 }
 

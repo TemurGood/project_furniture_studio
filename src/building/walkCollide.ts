@@ -111,8 +111,14 @@ export function resolveWalk(
     }
   }
 
+  const elevOpen = doors.filter((d) => d.kind === 'elevator');
   for (const wall of walls) {
     for (const b of wallBoxes(wall)) {
+      const hitsElev = elevOpen.some((d) => {
+        const c = closedDoorBox(d, 80);
+        return b.maxX > c.minX && b.minX < c.maxX && b.maxZ > c.minZ && b.minZ < c.maxZ;
+      });
+      if (hitsElev) continue;
       const out = pushOut(x, z, cmToM(b.minX) - r, cmToM(b.maxX) + r, cmToM(b.minZ) - r, cmToM(b.maxZ) + r);
       x = out.x;
       z = out.z;
