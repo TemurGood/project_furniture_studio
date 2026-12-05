@@ -1,5 +1,4 @@
 import { unitsOnFloor } from '../building/generate';
-import { roomsLabel } from '../building/layouts';
 import type { Building } from '../building/types';
 import type { Lang } from '../types';
 
@@ -63,7 +62,7 @@ export function renderFloorPlate(
     t2.setAttribute('x', String(cell.x + cell.w / 2));
     t2.setAttribute('y', String(cell.y + 36));
     t2.setAttribute('class', 'plate-meta');
-    t2.textContent = `${roomsLabel(unit.rooms, lang)} · ${unit.areaM2} m²`;
+    t2.textContent = `${unit.rooms}${lang === 'uz' ? 'x' : 'к'} · ${unit.areaM2} m²`;
     g.append(rect, t1, t2);
     g.addEventListener('click', () => onSelect(unit.id));
     svg.append(g);

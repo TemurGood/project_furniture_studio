@@ -314,12 +314,15 @@ export class Store {
     this.state.placements = layout.furniture.map((spec, i) => {
       const item = this.state.catalog.find((c) => c.id === spec.catalogId);
       const size = spec.size ?? (item ? { ...item.defaultSize } : { width: 80, height: 80, length: 80 });
+      const { w, l } = footprint(size, spec.rotation);
+      const x = snapCm(Math.max(0, Math.min(spec.x, layout.room.width - w)));
+      const z = snapCm(Math.max(0, Math.min(spec.z, layout.room.length - l)));
       return {
         id: `${unit.id}-${spec.catalogId}-${i}`,
         catalogId: spec.catalogId,
         size,
-        x: snapCm(spec.x),
-        z: snapCm(spec.z),
+        x,
+        z,
         rotation: spec.rotation,
       };
     });

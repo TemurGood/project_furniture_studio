@@ -33,6 +33,24 @@ function area(w: number, l: number): number {
   return Math.round((w * l) / 10000);
 }
 
+const DEFAULT_FOOT: Record<string, { w: number; l: number }> = {
+  'sofa-2': { w: 180, l: 90 },
+  armchair: { w: 80, l: 80 },
+  'table-dining': { w: 140, l: 80 },
+  chair: { w: 45, l: 50 },
+  'bed-160': { w: 160, l: 200 },
+  wardrobe: { w: 120, l: 60 },
+  'tv-stand': { w: 140, l: 40 },
+  desk: { w: 120, l: 60 },
+  nightstand: { w: 45, l: 40 },
+  shelf: { w: 80, l: 35 },
+};
+
+function footW(catalogId: string, rotation: FurnSpec['rotation']): number {
+  const s = DEFAULT_FOOT[catalogId] ?? { w: 80, l: 80 };
+  return rotation === 90 || rotation === 270 ? s.l : s.w;
+}
+
 function mirrorX(layout: ApartmentLayout): ApartmentLayout {
   const W = layout.room.width;
   const walls = layout.walls.map((w) => {
@@ -46,11 +64,11 @@ function mirrorX(layout: ApartmentLayout): ApartmentLayout {
     return { ...w, x: nx, door };
   });
   const zones = layout.zones.map((z) => ({ ...z, x: W - z.x - z.w }));
-  const furniture = layout.furniture.map((f) => ({
-    ...f,
-    x: W - f.x,
-    rotation: ((360 - f.rotation) % 360) as FurnSpec['rotation'],
-  }));
+  const furniture = layout.furniture.map((f) => {
+    const w = footW(f.catalogId, f.rotation);
+    const rotation = ((360 - f.rotation) % 360) as FurnSpec['rotation'];
+    return { ...f, x: W - f.x - w, rotation };
+  });
   return {
     ...layout,
     walls,
