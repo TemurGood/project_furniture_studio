@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+orders/orders.json
+!.gitkeep
+.vercel
+*.log
+.env
+.env.*

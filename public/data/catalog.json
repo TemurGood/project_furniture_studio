@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "id": "sofa-2",
+      "name": { "ru": "Диван", "uz": "Divan" },
+      "category": "seating",
+      "defaultSize": { "width": 180, "height": 85, "length": 90 },
+      "color": "#6B4F3A"
+    },
+    {
+      "id": "armchair",
+      "name": { "ru": "Кресло", "uz": "Kreslo" },
+      "category": "seating",
+      "defaultSize": { "width": 80, "height": 90, "length": 80 },
+      "color": "#8B5E3C"
+    },
+    {
+      "id": "table-dining",
+      "name": { "ru": "Стол обеденный", "uz": "Ovqat stoli" },
+      "category": "tables",
+      "defaultSize": { "width": 140, "height": 75, "length": 80 },
+      "color": "#A67C52"
+    },
+    {
+      "id": "chair",
+      "name": { "ru": "Стул", "uz": "Stul" },
+      "category": "seating",
+      "defaultSize": { "width": 45, "height": 95, "length": 50 },
+      "color": "#9A7B4F"
+    },
+    {
+      "id": "bed-160",
+      "name": { "ru": "Кровать", "uz": "Karavot" },
+      "category": "bedroom",
+      "defaultSize": { "width": 160, "height": 50, "length": 200 },
+      "color": "#5C4033"
+    },
+    {
+      "id": "wardrobe",
+      "name": { "ru": "Шкаф", "uz": "Shkaf" },
+      "category": "storage",
+      "defaultSize": { "width": 120, "height": 220, "length": 60 },
+      "color": "#4A3728"
+    },
+    {
+      "id": "tv-stand",
+      "name": { "ru": "Тумба ТВ", "uz": "TV tumba" },
+      "category": "storage",
+      "defaultSize": { "width": 140, "height": 50, "length": 40 },
+      "color": "#7A5C3E"
+    },
+    {
+      "id": "desk",
+      "name": { "ru": "Письменный стол", "uz": "Yozuv stoli" },
+      "category": "tables",
+      "defaultSize": { "width": 120, "height": 75, "length": 60 },
+      "color": "#B08968"
+    },
+    {
+      "id": "nightstand",
+      "name": { "ru": "Тумбочка", "uz": "Tumba" },
+      "category": "bedroom",
+      "defaultSize": { "width": 45, "height": 50, "length": 40 },
+      "color": "#8C6A4A"
+    },
+    {
+      "id": "shelf",
+      "name": { "ru": "Стеллаж", "uz": "Stellaj" },
+      "category": "storage",
+      "defaultSize": { "width": 80, "height": 180, "length": 35 },
+      "color": "#6E5340"
+    }
+  ]
+}
