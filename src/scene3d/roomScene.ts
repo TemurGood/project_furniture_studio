@@ -5,6 +5,8 @@ import type { Store } from '../store';
 import { cmToM } from '../units';
 import type { Placement } from '../types';
 import { createFurnitureMesh, disposeFurnitureGroup } from './furnitureMeshes';
+import { resolveWalk } from '../building/walkCollide';
+import type { InteriorWall } from '../building/types';
 
 interface FurnMesh {
   group: THREE.Group;
@@ -114,14 +116,12 @@ export class RoomScene {
   }
 
   enterWalk(): void {
-    const { room, userHeightCm } = this.store.state;
+    const { room, userHeightCm, spawn } = this.store.state;
     this.orbit.enabled = false;
-    this.camera.position.set(
-      cmToM(room.width) / 2,
-      cmToM(userHeightCm),
-      cmToM(room.length) - 0.4,
-    );
-    this.camera.lookAt(cmToM(room.width) / 2, cmToM(userHeightCm), 0);
+    const sx = cmToM(spawn.x);
+    const sz = cmToM(spawn.z);
+    this.camera.position.set(sx, cmToM(userHeightCm), sz);
+    this.camera.lookAt(cmToM(room.width) / 2, cmToM(userHeightCm), cmToM(room.length) / 2);
     this.applyUserHeight();
     this.store.setWalkMode(true);
     this.fps.lock();
@@ -222,6 +222,91 @@ export class RoomScene {
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set(w / 2, h, l / 2);
     this.roomGroup.add(ceil);
+
+    this.addInteriorWalls(this.store.state.interiorWalls, h);
+    this.addWindows(w, l, h);
+  }
+
+  private addInteriorWalls(walls: InteriorWall[], heightM: number): void {
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xe4d5bf,
+      roughness: 0.88,
+    });
+    const t = (wall: InteriorWall) => cmToM(wall.thickness);
+    for (const wall of walls) {
+      const segs: Array<{ x: number; z: number; dx: number; dz: number }> = [];
+      if (wall.dx !== 0) {
+        if (wall.door) {
+          segs.push({ x: wall.x, z: wall.z, dx: wall.door.offset, dz: 0 });
+          const rest = wall.dx - wall.door.offset - wall.door.width;
+          segs.push({
+            x: wall.x + wall.door.offset + wall.door.width,
+            z: wall.z,
+            dx: rest,
+            dz: 0,
+          });
+        } else segs.push({ x: wall.x, z: wall.z, dx: wall.dx, dz: 0 });
+      } else if (wall.door) {
+        segs.push({ x: wall.x, z: wall.z, dx: 0, dz: wall.door.offset });
+        segs.push({
+          x: wall.x,
+          z: wall.z + wall.door.offset + wall.door.width,
+          dx: 0,
+          dz: wall.dz - wall.door.offset - wall.door.width,
+        });
+      } else segs.push({ x: wall.x, z: wall.z, dx: wall.dx, dz: wall.dz });
+
+      for (const s of segs) {
+        if (s.dx < 4 && s.dz < 4) continue;
+        const ww = s.dx ? cmToM(s.dx) : t(wall);
+        const dd = s.dz ? cmToM(s.dz) : t(wall);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(ww, heightM, dd), mat);
+        mesh.position.set(
+          cmToM(s.x) + (s.dx ? ww / 2 : 0),
+          heightM / 2,
+          cmToM(s.z) + (s.dz ? dd / 2 : 0),
+        );
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        this.roomGroup.add(mesh);
+      }
+    }
+  }
+
+  private addWindows(w: number, l: number, h: number): void {
+    const glass = new THREE.MeshStandardMaterial({
+      color: 0x9eb8c9,
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+    });
+    const sill = 0.9;
+    const wh = Math.min(1.45, h * 0.5);
+    const faces = this.store.state.facades;
+    const add = (pw: number, ph: number, x: number, y: number, z: number, ry: number) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), glass);
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      this.roomGroup.add(m);
+    };
+    if (faces.includes('N')) {
+      add(w * 0.28, wh, w * 0.28, sill + wh / 2, 0.02, 0);
+      add(w * 0.28, wh, w * 0.72, sill + wh / 2, 0.02, 0);
+    }
+    if (faces.includes('S')) {
+      add(w * 0.28, wh, w * 0.28, sill + wh / 2, l - 0.02, Math.PI);
+      add(w * 0.28, wh, w * 0.72, sill + wh / 2, l - 0.02, Math.PI);
+    }
+    if (faces.includes('W')) {
+      add(l * 0.28, wh, 0.02, sill + wh / 2, l * 0.3, Math.PI / 2);
+      add(l * 0.22, wh, 0.02, sill + wh / 2, l * 0.68, Math.PI / 2);
+    }
+    if (faces.includes('E')) {
+      add(l * 0.28, wh, w - 0.02, sill + wh / 2, l * 0.3, -Math.PI / 2);
+      add(l * 0.22, wh, w - 0.02, sill + wh / 2, l * 0.68, -Math.PI / 2);
+    }
   }
 
   private ensureFurniture(p: Placement): FurnMesh {
@@ -293,7 +378,7 @@ export class RoomScene {
 
   sync(): void {
     const { room } = this.store.state;
-    const key = `${room.width}x${room.length}x${room.height}`;
+    const key = `${room.width}x${room.length}x${room.height}:${this.store.state.selectedUnitId}:${this.store.state.interiorWalls.length}`;
     if (key !== this.roomKey) {
       this.roomKey = key;
       this.rebuildRoom();
@@ -314,19 +399,16 @@ export class RoomScene {
       if (this.keys.has('KeyA')) this.fps.moveRight(-speed);
       if (this.keys.has('KeyD')) this.fps.moveRight(speed);
 
-      // Clamp inside room
-      const { room, userHeightCm } = this.store.state;
-      const margin = 0.2;
-      this.camera.position.x = THREE.MathUtils.clamp(
+      const { room, userHeightCm, interiorWalls } = this.store.state;
+      const resolved = resolveWalk(
         this.camera.position.x,
-        margin,
-        cmToM(room.width) - margin,
-      );
-      this.camera.position.z = THREE.MathUtils.clamp(
         this.camera.position.z,
-        margin,
-        cmToM(room.length) - margin,
+        interiorWalls,
+        room.width,
+        room.length,
       );
+      this.camera.position.x = resolved.x;
+      this.camera.position.z = resolved.z;
       this.camera.position.y = cmToM(userHeightCm);
     } else {
       this.orbit.update();

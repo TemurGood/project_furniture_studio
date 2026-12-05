@@ -116,11 +116,24 @@ export class CanvasPlan {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    const { room, placements, selectedId, violations, lang } = this.store.state;
+    const { room, placements, selectedId, violations, lang, zones, interiorWalls } = this.store.state;
 
-    // Atmosphere floor
-    ctx.fillStyle = 'rgba(232, 213, 181, 0.35)';
+    const zoneFill: Record<string, string> = {
+      living: 'rgba(196, 165, 116, 0.28)',
+      bedroom: 'rgba(139, 105, 20, 0.16)',
+      kitchen: 'rgba(166, 93, 63, 0.14)',
+      bath: 'rgba(80, 110, 130, 0.14)',
+      hall: 'rgba(232, 213, 181, 0.4)',
+      closet: 'rgba(92, 64, 51, 0.12)',
+    };
+
+    ctx.fillStyle = 'rgba(232, 213, 181, 0.22)';
     ctx.fillRect(offsetX, offsetY, room.width * scale, room.length * scale);
+
+    for (const z of zones) {
+      ctx.fillStyle = zoneFill[z.kind] ?? 'rgba(232, 213, 181, 0.2)';
+      ctx.fillRect(offsetX + z.x * scale, offsetY + z.z * scale, z.w * scale, z.l * scale);
+    }
 
     // Grid 50 cm
     ctx.strokeStyle = 'rgba(28, 20, 16, 0.08)';
@@ -136,6 +149,64 @@ export class CanvasPlan {
       ctx.moveTo(offsetX, offsetY + z * scale);
       ctx.lineTo(offsetX + room.width * scale, offsetY + z * scale);
       ctx.stroke();
+    }
+
+    // Interior walls
+    ctx.strokeStyle = '#3d3228';
+    ctx.lineWidth = Math.max(3, 12 * scale);
+    ctx.lineCap = 'butt';
+    for (const wall of interiorWalls) {
+      const ax = offsetX + wall.x * scale;
+      const az = offsetY + wall.z * scale;
+      if (wall.dx !== 0) {
+        if (wall.door) {
+          const d0 = offsetX + (wall.x + wall.door.offset) * scale;
+          const d1 = offsetX + (wall.x + wall.door.offset + wall.door.width) * scale;
+          ctx.beginPath();
+          ctx.moveTo(ax, az);
+          ctx.lineTo(d0, az);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(d1, az);
+          ctx.lineTo(ax + wall.dx * scale, az);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(ax, az);
+          ctx.lineTo(ax + wall.dx * scale, az);
+          ctx.stroke();
+        }
+      } else if (wall.door) {
+        const d0 = offsetY + (wall.z + wall.door.offset) * scale;
+        const d1 = offsetY + (wall.z + wall.door.offset + wall.door.width) * scale;
+        ctx.beginPath();
+        ctx.moveTo(ax, az);
+        ctx.lineTo(ax, d0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ax, d1);
+        ctx.lineTo(ax, az + wall.dz * scale);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(ax, az);
+        ctx.lineTo(ax, az + wall.dz * scale);
+        ctx.stroke();
+      }
+    }
+
+    for (const z of zones) {
+      if (z.w * scale < 48 || z.l * scale < 28) continue;
+      ctx.fillStyle = 'rgba(28, 20, 16, 0.45)';
+      ctx.font = '11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.textBaseline = 'top';
+      ctx.fillText(
+        z.name[lang],
+        offsetX + (z.x + z.w / 2) * scale,
+        offsetY + z.z * scale + 6,
+      );
     }
 
     // Room outline
