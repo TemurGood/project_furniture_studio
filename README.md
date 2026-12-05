@@ -46,9 +46,11 @@ Verified: `npm run build` + `vercel.json` + `api/orders` work as a Vite SPA on V
 **Origin → GitHub mirror (one-time):**
 
 ```bash
-# Create empty TemurGood/Good_Furniture_Studio on GitHub first, then:
-git remote add github https://github.com/TemurGood/Good_Furniture_Studio.git
+# Target: https://github.com/TemurGood/project_furniture_studio
+git remote add github https://github.com/TemurGood/project_furniture_studio.git
 git push -u github main
+# optional: also push deploy-prep branch
+# git push -u github cursor/vercel-deploy-prep-86f8
 ```
 
 **CLI (optional):** `npx vercel login` then `npx vercel --prod`. Without login: `npx vercel deploy --temporary --yes` produces a claimable preview URL.
