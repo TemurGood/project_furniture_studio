@@ -122,6 +122,15 @@ export class Store {
 
   select(id: string | null): void {
     this.state.selectedId = id;
+    // Keep catalog highlight / picker sizes in sync with the selected placement
+    if (id) {
+      const p = this.state.placements.find((x) => x.id === id);
+      const item = p ? this.state.catalog.find((c) => c.id === p.catalogId) : undefined;
+      if (p && item) {
+        this.state.pickerCatalogId = item.id;
+        this.state.pickerSize = { ...p.size };
+      }
+    }
     this.emit();
   }
 
