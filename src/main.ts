@@ -268,6 +268,7 @@ async function boot(): Promise<void> {
 
   function onStoreChange(): void {
     emptyCta.classList.toggle('visible', store.state.placements.length === 0);
+    renderCatalog();
     syncSelectedFields();
     syncPickerFields();
     heightInput.value = String(store.state.userHeightCm);

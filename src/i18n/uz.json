@@ -30,7 +30,7 @@
   "order.fail": "Serverga saqlanmadi — JSON yuklab oling",
   "plan2d": "2D reja",
   "view3d": "3D ko‘rinish",
-  "placeholder.model": "3D-model-zaglushka",
+  "placeholder.model": "Past poligonli 3D-model",
   "empty.cta": "Xona o‘lchamlarini kiriting va birinchi mebelni qo‘shing",
   "hint.keys": "R — aylantirish · Delete — o‘chirish · Esc — chiqish",
   "toast.wallOverflow": "Devordan chiqish: {axis} bo‘yicha {n} sm yetmaydi",
