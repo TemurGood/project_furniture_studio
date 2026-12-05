@@ -54,7 +54,17 @@ export class MiniMap {
         else if (v.kind === 'corridor') fillVol(v, '#4d4a44');
         else if (v.kind === 'elevator') fillVol(v, '#3d6b4f');
         else if (v.kind === 'stairs') fillVol(v, '#7a5a38');
+        else if (v.kind === 'parking') fillVol(v, '#3e3b36');
         else fillVol(v, '#4a4844');
+      }
+      ctx.font = `${Math.max(9, 10 * (w / 168))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const v of volumes) {
+        if (v.kind !== 'elevator' && v.kind !== 'stairs') continue;
+        ctx.fillStyle = '#f3eadc';
+        const label = v.kind === 'elevator' ? 'L' : 'S';
+        ctx.fillText(label, ox + (v.x + v.w / 2) * scale, oy + (v.z + v.l / 2) * scale);
       }
     }
 

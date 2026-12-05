@@ -65,6 +65,7 @@ export function addStairMesh(
 ): void {
   const stone = new THREE.MeshStandardMaterial({ color: 0x8a8176, roughness: 0.72 });
   const rail = new THREE.MeshStandardMaterial({ color: 0x3a3530, roughness: 0.45, metalness: 0.35 });
+  const soffit = new THREE.MeshStandardMaterial({ color: 0xb8b0a4, roughness: 0.85 });
   const steps = 12;
   const run = widthM * 0.42;
   const stepL = lengthM / steps;
@@ -72,22 +73,30 @@ export function addStairMesh(
   for (let i = 0; i < steps; i++) {
     const y0 = ((i + 0.5) / steps) * half;
     const zNorth = originZ + stepL * (steps - i - 0.5);
-    const west = new THREE.Mesh(new THREE.BoxGeometry(run, 0.14, stepL * 0.9), stone);
+    const west = new THREE.Mesh(new THREE.BoxGeometry(run, 0.16, stepL * 0.95), stone);
     west.position.set(originX + run / 2 + 0.08, y0, zNorth);
     west.receiveShadow = true;
     parent.add(west);
     const y1 = half + ((i + 0.5) / steps) * half;
     const zSouth = originZ + stepL * (i + 0.5);
-    const east = new THREE.Mesh(new THREE.BoxGeometry(run, 0.14, stepL * 0.9), stone);
+    const east = new THREE.Mesh(new THREE.BoxGeometry(run, 0.16, stepL * 0.95), stone);
     east.position.set(originX + widthM - run / 2 - 0.08, y1, zSouth);
     east.receiveShadow = true;
     parent.add(east);
   }
-  const land = new THREE.Mesh(new THREE.BoxGeometry(widthM * 0.92, 0.12, 0.7), stone);
-  land.position.set(originX + widthM / 2, half, originZ + 0.4);
+  const land = new THREE.Mesh(new THREE.BoxGeometry(widthM * 0.92, 0.14, 0.85), stone);
+  land.position.set(originX + widthM / 2, half, originZ + 0.42);
   land.receiveShadow = true;
   parent.add(land);
-  void rail;
+  const divider = new THREE.Mesh(new THREE.BoxGeometry(0.12, STAIR_RISE + 3.1, lengthM * 0.92), soffit);
+  divider.position.set(originX + widthM / 2, (STAIR_RISE + 3.1) / 2, originZ + lengthM / 2);
+  parent.add(divider);
+  const railH = 0.95;
+  for (const x of [originX + 0.04, originX + widthM - 0.04]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, railH, lengthM), rail);
+    bar.position.set(x, railH / 2 + 0.9, originZ + lengthM / 2);
+    parent.add(bar);
+  }
 }
 
 export function addCorridorDecor(
@@ -179,8 +188,8 @@ export function parkingCars(parent: THREE.Group, rnd: () => number, widthCm: num
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (rnd() < 0.38) continue;
-      const x = 4 + c * (bayW + 0.45);
-      const z = r === 0 ? 6 : cmToM(lengthCm) - 6;
+      const x = 8 + c * (bayW + 0.45);
+      const z = r === 0 ? 12 : cmToM(lengthCm) - 6;
       const rot = r === 0 ? 0 : Math.PI;
       addCar(parent, x, z, rot, colors[Math.floor(rnd() * colors.length)]!);
     }

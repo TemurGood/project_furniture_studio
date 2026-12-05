@@ -16,8 +16,7 @@ import type { ApartmentUnit, Building, Facade, InteriorWall, Zone } from './buil
 import { generateBuilding, mulberry } from './building/generate';
 import { type DoorDef, type WalkSpaceKind } from './building/doors';
 import { restagePlacements } from './building/restage';
-import { parkingSpace } from './building/spaces';
-import { buildFloorWorld, type Volume } from './building/floorWorld';
+import { buildFloorWorld, buildParkingWorld, type Volume } from './building/floorWorld';
 
 export type Listener = () => void;
 
@@ -375,8 +374,15 @@ export class Store {
     const f = Math.max(0, Math.min(this.state.building.floors, floor));
     this.state.walkFloor = f;
     this.state.selectedFloor = f === 0 ? 0 : f;
-    if (f === 0) this.loadParking(true);
-    else this.loadLivingFloor(f, true, 'elevator');
+    if (f === 0) {
+      this.loadParking(true);
+      const ev = this.state.volumes.find((v) => v.kind === 'elevator');
+      if (ev) {
+        const sp = { x: ev.x + 70, z: ev.z + ev.l / 2 };
+        this.state.spawn = sp;
+        this.state.walkResume = sp;
+      }
+    } else this.loadLivingFloor(f, true, 'elevator');
     this.emit();
   }
 
@@ -400,7 +406,7 @@ export class Store {
   }
 
   loadParking(keepWalk: boolean): void {
-    const bp = parkingSpace();
+    const bp = buildParkingWorld();
     this.state.walkSpace = 'parking';
     this.state.walkFloor = 0;
     this.state.selectedFloor = 0;
@@ -408,14 +414,14 @@ export class Store {
     this.state.interiorWalls = bp.walls;
     this.state.zones = bp.zones;
     this.state.doors = bp.doors;
-    this.state.spawn = { ...bp.spawn };
+    this.state.spawn = { ...bp.stairDownSpawn };
     this.state.facades = [];
     this.state.placements = [];
     this.state.selectedId = null;
     this.state.spaceLabel = bp.label;
-    this.state.volumes = [];
+    this.state.volumes = bp.volumes;
     this.state.unitSpawns = {};
-    this.state.walkResume = null;
+    this.state.walkResume = { ...bp.stairDownSpawn };
     if (!keepWalk) this.state.walkMode = false;
     this.state.violations = {};
   }
@@ -450,13 +456,15 @@ export class Store {
 
   volumeAt(xM: number, zM: number): Volume | undefined {
     const pad = 0.04;
-    return this.state.volumes.find(
+    const hits = this.state.volumes.filter(
       (v) =>
         xM >= cmToM(v.x) - pad &&
         xM <= cmToM(v.x + v.w) + pad &&
         zM >= cmToM(v.z) - pad &&
         zM <= cmToM(v.z + v.l) + pad,
     );
+    hits.sort((a, b) => a.w * a.l - b.w * b.l);
+    return hits[0];
   }
 
   walkLocation(xM: number, zM: number): { title: string; detail: string } {
@@ -526,7 +534,7 @@ export class Store {
     else if (spawn === 'stair-mid') this.state.spawn = { ...world.stairMidSpawn };
     else this.state.spawn = { ...world.corridorSpawn };
     if (!keepWalk) this.state.walkMode = false;
-    this.state.walkResume = null;
+    this.state.walkResume = spawn === 'elevator' ? { ...world.elevatorSpawn } : null;
     this.recheckAll();
   }
 
@@ -538,10 +546,16 @@ export class Store {
       return;
     }
     if (dest > this.state.building.floors) return;
-    this.loadLivingFloor(dest, true, 'stair-mid');
+    const fromPark = this.state.walkFloor === 0;
+    this.loadLivingFloor(dest, true, fromPark ? 'stair-down' : 'stair-mid');
     const st = this.state.volumes.find((v) => v.kind === 'stairs');
     const corr = this.state.volumes.find((v) => v.kind === 'corridor');
-    if (st && corr) {
+    if (fromPark && st) {
+      this.state.walkResume = {
+        x: st.x + st.w * 0.25,
+        z: st.z + st.l - 90,
+      };
+    } else if (st && corr) {
       this.state.walkResume = {
         x: corr.x + 90,
         z: st.z + st.l * 0.5,
