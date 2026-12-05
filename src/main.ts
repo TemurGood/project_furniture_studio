@@ -200,6 +200,9 @@ async function boot(): Promise<void> {
     exitBtn.hidden = !on;
     walkBanner.classList.toggle('visible', on);
   });
+  scene.setHudHandler((text) => {
+    walkBanner.textContent = text;
+  });
 
   let lastViolationKey = '';
 
@@ -224,6 +227,7 @@ async function boot(): Promise<void> {
   function applyI18n(): void {
     const lang = store.state.lang;
     document.documentElement.lang = lang;
+    document.title = t(lang, 'page.title');
     brand.textContent = t(lang, 'brand');
     tagline.textContent = t(lang, 'tagline');
     langRu.textContent = t(lang, 'lang.ru');
@@ -343,12 +347,9 @@ async function boot(): Promise<void> {
       (store.state.walkSpace === 'unit' || store.state.walkSpace === 'floor') &&
         store.state.placements.length === 0,
     );
-    walkBanner.textContent = t(
-      store.state.lang,
-      store.state.walkSpace === 'elevator' || store.state.walkSpace === 'floor'
-        ? 'walk.elevator'
-        : 'walk.hint',
-    );
+    if (!store.state.walkMode) {
+      walkBanner.textContent = t(store.state.lang, 'walk.hint');
+    }
     renderCatalog();
     syncSelectedFields();
     syncPickerFields();

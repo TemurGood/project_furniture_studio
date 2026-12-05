@@ -1,10 +1,11 @@
 {
   "brand": "Residence Aurora",
+  "page.title": "Residence Aurora — uy bo‘ylab sayr",
   "tagline": "16 qavatli elit yangi uy — reja va kvartira ichida sayr",
   "lang.ru": "RU",
   "lang.uz": "UZ",
   "userHeight": "Bo‘y, sm",
-  "enterRoom": "Kvartiraga kirish",
+  "enterRoom": "Uyga kirish",
   "exitRoom": "Chiqish",
   "fullscreen": "To‘liq ekran",
   "room": "Xona",
@@ -14,7 +15,7 @@
   "catalog": "Katalog",
   "addItem": "Qo‘shish",
   "restage": "Tasodifiy joylash",
-  "hallway": "Koridor / lift",
+  "hallway": "Qavat (koridor)",
   "selected": "Tanlangan",
   "size.width": "Kenglik",
   "size.height": "Balandlik",
@@ -55,6 +56,6 @@
   "axis.both": "kenglik va uzunlik",
   "cm": "sm",
   "walk.hint": "WASD — yurish · E — eshik · sichqoncha — qarash · Esc — chiqish",
-  "walk.elevator": "Lift: 1–9 qavat · 0 = 10 · P = parking · −/+ · E — eshik",
+  "walk.elevator": "Lift: 1–9 · 0=10 · Shift+1–6 = 11–16 · P parking · −/+ · E — eshik",
   "toast.restage": "Mebel qayta joylashtirildi, yo‘laklar ochiq"
 }

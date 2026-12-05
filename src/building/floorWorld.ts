@@ -16,6 +16,7 @@ export interface Volume {
   w: number;
   l: number;
   kind: 'apt' | 'corridor' | 'elevator' | 'stairs' | 'parking';
+  unitId?: string;
 }
 
 export interface FloorWorld {
@@ -149,16 +150,9 @@ function perimeterWalls(vol: Volume, doors: DoorDef[], t = 12): InteriorWall[] {
   ];
 }
 
-const NORTH = [
-  { code: 'A', x: 220 },
-  { code: 'B', x: 900 },
-  { code: 'C', x: 1580 },
-];
-const SOUTH = [
-  { code: 'D', x: 220 },
-  { code: 'E', x: 900 },
-  { code: 'F', x: 1580 },
-];
+const NORTH_CODES = ['A', 'B', 'C'] as const;
+const SOUTH_CODES = ['D', 'E', 'F'] as const;
+const APT_GAP = 80;
 
 export function buildFloorWorld(
   building: Building,
@@ -167,24 +161,13 @@ export function buildFloorWorld(
   focusUnitId?: string | null,
 ): FloorWorld {
   const units = unitsOnFloor(building, floor);
-  const corr = { x: 0, z: 0, w: 1800, l: 620 };
+  const corrL = 620;
   const walls: InteriorWall[] = [];
   const zones: Zone[] = [];
   const doors: DoorDef[] = [];
   const placements: Placement[] = [];
   const volumes: Volume[] = [];
   const unitSpawns: Record<string, { x: number; z: number }> = {};
-
-  zones.push({
-    id: `corr-${floor}`,
-    kind: 'hall',
-    name: { ru: `Коридор ${floor}`, uz: `Koridor ${floor}` },
-    x: corr.x,
-    z: corr.z,
-    w: corr.w,
-    l: corr.l,
-  });
-  volumes.push({ ...corr, kind: 'corridor' });
 
   const placeUnit = (unit: ApartmentUnit, doorX: number, doorZ: number, rot: 0 | 180) => {
     const layout = unit.layout;
@@ -201,6 +184,7 @@ export function buildFloorWorld(
       w: layout.room.width,
       l: layout.room.length,
       kind: 'apt',
+      unitId: unit.id,
     });
 
     for (const w of layout.walls) walls.push(xformWall(w, xf));
@@ -241,40 +225,47 @@ export function buildFloorWorld(
     unitSpawns[unit.id] = sp;
   };
 
-  for (const n of NORTH) {
-    const unit = units.find((u) => u.slot.code === n.code);
-    if (unit) {
-      placeUnit(unit, n.x, corr.z, 0);
+  const packRow = (codes: readonly string[], doorZ: number, rot: 0 | 180) => {
+    let left = 0;
+    for (const code of codes) {
+      const unit = units.find((u) => u.slot.code === code);
+      if (!unit) continue;
+      const W = unit.layout.room.width;
+      const hall = unit.layout.zones.find((z) => z.kind === 'hall');
+      const entry = entranceDoor(hall, W, unit.layout.room.length, { space: 'corridor' });
+      const doorX = rot === 0 ? left + entry.x : left + W - entry.x;
+      placeUnit(unit, doorX, doorZ, rot);
       doors.push({
         id: `unit-${unit.id}`,
-        x: n.x,
-        z: corr.z,
+        x: doorX,
+        z: doorZ,
         width: 90,
         axis: 'x',
-        hinge: 1,
+        hinge: rot === 0 ? 1 : -1,
         kind: 'unit',
         label: { ru: unit.number, uz: unit.number },
         open: true,
       });
+      left += W + APT_GAP;
     }
-  }
-  for (const s of SOUTH) {
-    const unit = units.find((u) => u.slot.code === s.code);
-    if (unit) {
-      placeUnit(unit, s.x, corr.z + corr.l, 180);
-      doors.push({
-        id: `unit-${unit.id}`,
-        x: s.x,
-        z: corr.z + corr.l,
-        width: 90,
-        axis: 'x',
-        hinge: -1,
-        kind: 'unit',
-        label: { ru: unit.number, uz: unit.number },
-        open: true,
-      });
-    }
-  }
+    return Math.max(0, left - APT_GAP);
+  };
+
+  const northW = packRow(NORTH_CODES, 0, 0);
+  const southW = packRow(SOUTH_CODES, corrL, 180);
+  const corrW = Math.max(1800, northW, southW);
+
+  const corr = { x: 0, z: 0, w: corrW, l: corrL };
+  zones.push({
+    id: `corr-${floor}`,
+    kind: 'hall',
+    name: { ru: `Коридор ${floor}`, uz: `Koridor ${floor}` },
+    x: corr.x,
+    z: corr.z,
+    w: corr.w,
+    l: corr.l,
+  });
+  volumes.push({ ...corr, kind: 'corridor' });
 
   const elev: Volume = { x: corr.w, z: 200, w: 220, l: 220, kind: 'elevator' };
   volumes.push(elev);

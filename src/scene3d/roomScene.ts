@@ -3,6 +3,7 @@ import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockCont
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Store } from '../store';
 import { cmToM } from '../units';
+import { t } from '../i18n';
 import type { Placement } from '../types';
 import { createFurnitureMesh, disposeFurnitureGroup } from './furnitureMeshes';
 import { nearDoor, resolveWalk } from '../building/walkCollide';
@@ -41,6 +42,7 @@ export class RoomScene {
   private keys = new Set<string>();
   private clock = new THREE.Clock();
   private onWalkChange?: (on: boolean) => void;
+  private onHud?: (text: string) => void;
   private doorMeshes = new Map<string, THREE.Group>();
   private portalCool = 0;
   private prompt = '';
@@ -97,6 +99,10 @@ export class RoomScene {
 
   setWalkChangeHandler(fn: (on: boolean) => void): void {
     this.onWalkChange = fn;
+  }
+
+  setHudHandler(fn: (text: string) => void): void {
+    this.onHud = fn;
   }
 
   walkPrompt(): string {
@@ -184,10 +190,11 @@ export class RoomScene {
     }
     if (this.store.inElevator(this.camera.position.x, this.camera.position.z)) {
       if (e.code === 'KeyP') this.store.rideElevator(0);
-      const digit = e.code.match(/^Digit([0-9])$/);
+      const digit = e.code.match(/^(?:Digit|Numpad)([0-9])$/);
       if (digit) {
         const n = Number(digit[1]);
-        this.store.rideElevator(n === 0 ? 10 : n);
+        const floor = e.shiftKey && n >= 1 && n <= 6 ? 10 + n : n === 0 ? 10 : n;
+        this.store.rideElevator(floor);
       }
       if (e.code === 'Minus') this.store.rideElevator(Math.max(0, this.store.state.walkFloor - 1));
       if (e.code === 'Equal') this.store.rideElevator(this.store.state.walkFloor + 1);
@@ -638,7 +645,22 @@ export class RoomScene {
       this.camera.position.x = resolved.x;
       this.camera.position.z = resolved.z;
       this.camera.position.y = cmToM(userHeightCm);
+      const here = volumes.find(
+        (v) =>
+          v.kind === 'apt' &&
+          v.unitId &&
+          resolved.x >= cmToM(v.x) &&
+          resolved.x <= cmToM(v.x + v.w) &&
+          resolved.z >= cmToM(v.z) &&
+          resolved.z <= cmToM(v.z + v.l),
+      );
+      this.store.noteWalkUnit(here?.unitId);
       this.checkPortal(dt);
+      const lang = this.store.state.lang;
+      const door = this.walkPrompt();
+      let hud = t(lang, this.store.inElevator(resolved.x, resolved.z) ? 'walk.elevator' : 'walk.hint');
+      if (door) hud = door;
+      this.onHud?.(hud);
     } else {
       this.orbit.update();
     }

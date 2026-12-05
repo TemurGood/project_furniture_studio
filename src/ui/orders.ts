@@ -10,7 +10,9 @@ export function buildOrder(store: Store, contact: string, note: string): Order {
     lang: store.state.lang,
     room: { ...store.state.room },
     userHeightCm: store.state.userHeightCm,
-    placements: store.state.placements.map((p) => ({ ...p, size: { ...p.size } })),
+    placements: store.state.placements
+      .filter((p) => !unit || p.id.startsWith(`${unit.id}-`))
+      .map((p) => ({ ...p, size: { ...p.size } })),
     contact: contact.trim() || undefined,
     note: note.trim() || undefined,
     apartment: unit
