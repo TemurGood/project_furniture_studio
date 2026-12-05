@@ -349,7 +349,7 @@ label {
   position: relative;
 }
 
-#scene-root canvas {
+#scene-root > canvas {
   width: 100% !important;
   height: 100% !important;
   display: block;
@@ -393,6 +393,116 @@ label {
 .walk-banner.visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+.walk-loc {
+  position: absolute;
+  top: 2.4rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  z-index: 6;
+  text-align: center;
+  color: var(--paper);
+  background: rgba(28, 20, 16, 0.78);
+  padding: 0.4rem 0.95rem 0.5rem;
+  border-radius: var(--radius);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease), transform 280ms var(--ease);
+}
+
+.walk-loc.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.walk-loc-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.walk-loc-detail {
+  font-size: 0.75rem;
+  opacity: 0.82;
+  margin-top: 0.12rem;
+}
+
+.walk-map {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  z-index: 6;
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.walk-map.visible {
+  display: flex;
+}
+
+.walk-map canvas {
+  width: 168px;
+  height: 168px;
+  border: 1px solid rgba(243, 234, 220, 0.28);
+  background: rgba(28, 20, 16, 0.7);
+}
+
+.walk-map-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(243, 234, 220, 0.8);
+  background: rgba(28, 20, 16, 0.65);
+  padding: 0.1rem 0.35rem;
+}
+
+.elev-panel {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 0.7rem;
+  z-index: 7;
+  display: none;
+  width: 148px;
+  background: rgba(28, 20, 16, 0.9);
+  color: var(--paper);
+  padding: 0.55rem;
+  border: 1px solid rgba(243, 234, 220, 0.2);
+}
+
+.elev-panel.visible {
+  display: block;
+}
+
+.elev-panel h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.elev-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.28rem;
+}
+
+.elev-grid button {
+  min-width: 0;
+  padding: 0.28rem 0;
+  font-size: 0.78rem;
+  background: transparent;
+  color: var(--paper);
+  border-color: rgba(243, 234, 220, 0.35);
+}
+
+.elev-grid button:hover,
+.elev-grid button.is-on {
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .toast-stack {
