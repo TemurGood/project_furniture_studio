@@ -5,8 +5,20 @@ import type { Store } from '../store';
 import { cmToM } from '../units';
 import type { Placement } from '../types';
 import { createFurnitureMesh, disposeFurnitureGroup } from './furnitureMeshes';
-import { resolveWalk } from '../building/walkCollide';
-import type { InteriorWall } from '../building/types';
+import { nearDoor, resolveWalk } from '../building/walkCollide';
+import type { InteriorWall, Zone } from '../building/types';
+import type { DoorDef } from '../building/doors';
+import { addStairMesh, addZoneFixtures, parkingCars } from './fixtures';
+import {
+  asphaltTexture,
+  bathTileTexture,
+  concreteTexture,
+  kitchenTileTexture,
+  matFromTex,
+  parquetTexture,
+  wallpaperTexture,
+} from './textures';
+import { mulberry } from '../building/generate';
 
 interface FurnMesh {
   group: THREE.Group;
@@ -29,15 +41,18 @@ export class RoomScene {
   private keys = new Set<string>();
   private clock = new THREE.Clock();
   private onWalkChange?: (on: boolean) => void;
+  private doorMeshes = new Map<string, THREE.Group>();
+  private portalCool = 0;
+  private prompt = '';
 
   constructor(container: HTMLElement, store: Store) {
     this.container = container;
     this.store = store;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x2a221c);
+    this.scene.background = new THREE.Color(0x1c1814);
 
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.05, 250);
     this.camera.position.set(2, 1.7, 4);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -84,6 +99,10 @@ export class RoomScene {
     this.onWalkChange = fn;
   }
 
+  walkPrompt(): string {
+    return this.prompt;
+  }
+
   destroy(): void {
     cancelAnimationFrame(this.raf);
     this.unsub();
@@ -115,14 +134,18 @@ export class RoomScene {
     }
   }
 
-  enterWalk(): void {
+  private placeAtSpawn(): void {
     const { room, userHeightCm, spawn } = this.store.state;
-    this.orbit.enabled = false;
     const sx = cmToM(spawn.x);
     const sz = cmToM(spawn.z);
     this.camera.position.set(sx, cmToM(userHeightCm), sz);
     this.camera.lookAt(cmToM(room.width) / 2, cmToM(userHeightCm), cmToM(room.length) / 2);
     this.applyUserHeight();
+  }
+
+  enterWalk(): void {
+    this.orbit.enabled = false;
+    this.placeAtSpawn();
     this.store.setWalkMode(true);
     this.fps.lock();
     const el = this.container;
@@ -154,6 +177,21 @@ export class RoomScene {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     this.keys.add(e.code);
+    if (!this.store.state.walkMode) return;
+    if (e.code === 'KeyE') {
+      e.preventDefault();
+      this.interactDoor();
+    }
+    if (this.store.state.walkSpace === 'elevator') {
+      if (e.code === 'KeyP') this.store.rideElevator(0);
+      const digit = e.code.match(/^Digit([0-9])$/);
+      if (digit) {
+        const n = Number(digit[1]);
+        this.store.rideElevator(n === 0 ? 10 : n);
+      }
+      if (e.code === 'Minus') this.store.rideElevator(Math.max(0, this.store.state.walkFloor - 1));
+      if (e.code === 'Equal') this.store.rideElevator(this.store.state.walkFloor + 1);
+    }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
@@ -161,6 +199,7 @@ export class RoomScene {
   };
 
   private rebuildRoom(): void {
+    this.doorMeshes.clear();
     while (this.roomGroup.children.length) {
       const c = this.roomGroup.children.pop()!;
       c.traverse((obj) => {
@@ -173,49 +212,19 @@ export class RoomScene {
       });
     }
 
-    const { room } = this.store.state;
+    const { room, walkSpace, zones, doors } = this.store.state;
     const w = cmToM(room.width);
     const l = cmToM(room.length);
     const h = cmToM(room.height);
 
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0xc4a574,
-      roughness: 0.85,
-    });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, l), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(w / 2, 0, l / 2);
-    floor.receiveShadow = true;
-    this.roomGroup.add(floor);
-
-    // Inward-facing only so orbit camera outside the box can see into the room.
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: 0xe8dcc8,
-      roughness: 0.9,
-      side: THREE.FrontSide,
-    });
-    const walls: Array<[number, number, number, number, number, number]> = [
-      // w, h, x, y, z, rotY — normals point into the room
-      [w, h, w / 2, h / 2, 0, 0],
-      [w, h, w / 2, h / 2, l, Math.PI],
-      [l, h, 0, h / 2, l / 2, Math.PI / 2],
-      [l, h, w, h / 2, l / 2, -Math.PI / 2],
-    ];
-    for (const [ww, hh, x, y, z, ry] of walls) {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), wallMat.clone());
-      mesh.position.set(x, y, z);
-      mesh.rotation.y = ry;
-      mesh.receiveShadow = true;
-      this.roomGroup.add(mesh);
-    }
-
-    // Soft ceiling
+    this.addZoneFloors(w, l, zones, walkSpace);
+    this.addShellWalls(w, l, h, doors);
     const ceil = new THREE.Mesh(
       new THREE.PlaneGeometry(w, l),
       new THREE.MeshStandardMaterial({
-        color: 0xf5efe6,
-        transparent: true,
-        opacity: 0.35,
+        color: walkSpace === 'parking' ? 0x4a4844 : 0xf5efe6,
+        transparent: walkSpace !== 'parking',
+        opacity: walkSpace === 'parking' ? 1 : 0.45,
         side: THREE.DoubleSide,
       }),
     );
@@ -223,15 +232,97 @@ export class RoomScene {
     ceil.position.set(w / 2, h, l / 2);
     this.roomGroup.add(ceil);
 
-    this.addInteriorWalls(this.store.state.interiorWalls, h);
-    this.addWindows(w, l, h);
+    this.addInteriorWalls(this.store.state.interiorWalls, h, zones);
+    if (walkSpace === 'unit') this.addWindows(w, l, h);
+    for (const z of zones) addZoneFixtures(this.roomGroup, z);
+    this.buildDoors(doors, h);
+    if (walkSpace === 'stairs') addStairMesh(this.roomGroup, l, w);
+    if (walkSpace === 'parking') {
+      parkingCars(this.roomGroup, mulberry(9041), room.width, room.length);
+    }
   }
 
-  private addInteriorWalls(walls: InteriorWall[], heightM: number): void {
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xe4d5bf,
-      roughness: 0.88,
-    });
+  private addZoneFloors(w: number, l: number, zones: Zone[], space: string): void {
+    const parquet = matFromTex(parquetTexture(), 8, 8);
+    const bath = matFromTex(bathTileTexture(), 6, 6);
+    const kit = matFromTex(kitchenTileTexture(), 6, 6);
+    const conc = matFromTex(concreteTexture(), 10, 6);
+    const asphalt = matFromTex(asphaltTexture(), 14, 10);
+    const base =
+      space === 'parking' ? asphalt : space === 'corridor' || space === 'elevator' || space === 'stairs' ? conc : parquet;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, l), base);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(w / 2, 0, l / 2);
+    floor.receiveShadow = true;
+    this.roomGroup.add(floor);
+    for (const z of zones) {
+      let mat = parquet;
+      if (z.kind === 'bath') mat = bath;
+      else if (z.kind === 'kitchen') mat = kit;
+      else if (z.kind === 'hall' && space === 'unit') mat = matFromTex(concreteTexture(), 4, 3, { color: 0xcfc6b8 });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cmToM(z.w), cmToM(z.l)), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(cmToM(z.x + z.w / 2), 0.012, cmToM(z.z + z.l / 2));
+      mesh.receiveShadow = true;
+      this.roomGroup.add(mesh);
+    }
+  }
+
+  private addShellWalls(w: number, l: number, h: number, doors: DoorDef[]): void {
+    const paper = matFromTex(wallpaperTexture(), 4, 2, { side: THREE.FrontSide });
+    const tile = matFromTex(bathTileTexture(), 5, 3, { side: THREE.FrontSide });
+    const conc = matFromTex(concreteTexture(), 6, 2, { side: THREE.FrontSide });
+    const space = this.store.state.walkSpace;
+    const wallMat = space === 'unit' ? paper : conc;
+    const entry = doors.find((d) => d.kind === 'entry' || (d.kind === 'unit' && Math.abs(cmToM(d.z) - l) < 0.2));
+    const elevW = doors.find((d) => d.kind === 'elevator' && d.axis === 'z' && d.x > this.store.state.room.width * 0.8);
+    const stairW = doors.find((d) => d.kind === 'stair' && d.axis === 'z' && d.x < 40);
+
+    const addPlane = (ww: number, hh: number, x: number, y: number, z: number, ry: number, mat = wallMat) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), mat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = ry;
+      mesh.receiveShadow = true;
+      this.roomGroup.add(mesh);
+    };
+
+    addPlane(w, h, w / 2, h / 2, 0, 0);
+    addPlane(l, h, 0, h / 2, l / 2, Math.PI / 2);
+    addPlane(l, h, w, h / 2, l / 2, -Math.PI / 2);
+
+    const southDoor = doors.find((d) => d.axis === 'x' && Math.abs(cmToM(d.z) - l) < 0.25);
+    if (southDoor) {
+      const dw = cmToM(southDoor.width);
+      const cx = cmToM(southDoor.x);
+      const left = cx - dw / 2;
+      const right = cx + dw / 2;
+      if (left > 0.05) addPlane(left, h, left / 2, h / 2, l, Math.PI);
+      if (w - right > 0.05) addPlane(w - right, h, (right + w) / 2, h / 2, l, Math.PI);
+      addPlane(dw, h - 2.15, cx, 2.15 + (h - 2.15) / 2, l, Math.PI);
+    } else addPlane(w, h, w / 2, h / 2, l, Math.PI);
+
+    const northDoor = doors.find((d) => d.axis === 'x' && cmToM(d.z) < 0.25);
+    if (northDoor) {
+      const dw = cmToM(northDoor.width);
+      const cx = cmToM(northDoor.x);
+      addPlane(Math.max(0.1, cx - dw / 2), h, (cx - dw / 2) / 2, h / 2, 0.01, 0);
+      addPlane(Math.max(0.1, w - cx - dw / 2), h, (cx + dw / 2 + w) / 2, h / 2, 0.01, 0);
+    }
+
+    void entry;
+    void elevW;
+    void stairW;
+    void tile;
+  }
+
+  private addInteriorWalls(walls: InteriorWall[], heightM: number, zones: Zone[]): void {
+    const paper = matFromTex(wallpaperTexture('#efe6d4', '#e0d4bc'), 3, 2);
+    const tile = matFromTex(bathTileTexture(), 4, 3);
+    const wet = (x: number, z: number) => {
+      const zn = zones.find((v) => x >= v.x && x <= v.x + v.w && z >= v.z && z <= v.z + v.l);
+      return zn?.kind === 'bath' || zn?.kind === 'kitchen';
+    };
+    const matFor = (x: number, z: number) => (wet(x, z) ? tile : paper);
     const t = (wall: InteriorWall) => cmToM(wall.thickness);
     for (const wall of walls) {
       const segs: Array<{ x: number; z: number; dx: number; dz: number }> = [];
@@ -260,7 +351,7 @@ export class RoomScene {
         if (s.dx < 4 && s.dz < 4) continue;
         const ww = s.dx ? cmToM(s.dx) : t(wall);
         const dd = s.dz ? cmToM(s.dz) : t(wall);
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(ww, heightM, dd), mat);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(ww, heightM, dd), matFor(s.x + 4, s.z + 4));
         mesh.position.set(
           cmToM(s.x) + (s.dx ? ww / 2 : 0),
           heightM / 2,
@@ -306,6 +397,81 @@ export class RoomScene {
     if (faces.includes('E')) {
       add(l * 0.28, wh, w - 0.02, sill + wh / 2, l * 0.3, -Math.PI / 2);
       add(l * 0.22, wh, w - 0.02, sill + wh / 2, l * 0.68, -Math.PI / 2);
+    }
+  }
+
+  private buildDoors(doors: DoorDef[], heightM: number): void {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6a4e3a, roughness: 0.55 });
+    const handle = new THREE.MeshStandardMaterial({ color: 0xc9c4b0, metalness: 0.7, roughness: 0.3 });
+    this.doorMeshes.clear();
+    for (const d of doors) {
+      const g = new THREE.Group();
+      const leafW = cmToM(d.width) * 0.96;
+      const leafH = Math.min(2.12, heightM * 0.88);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.05), wood);
+      leaf.position.set(leafW / 2, leafH / 2, 0);
+      leaf.castShadow = true;
+      g.add(leaf);
+      const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), handle);
+      kn.position.set(leafW - 0.12, leafH * 0.5, 0.04);
+      g.add(kn);
+      g.position.set(cmToM(d.x) - (d.axis === 'x' ? leafW / 2 : 0), 0, cmToM(d.z) - (d.axis === 'z' ? 0 : 0));
+      if (d.axis === 'z') {
+        g.position.set(cmToM(d.x), 0, cmToM(d.z) - leafW / 2);
+        g.rotation.y = Math.PI / 2;
+      }
+      g.userData.hinge = d.hinge;
+      g.userData.axis = d.axis;
+      this.roomGroup.add(g);
+      this.doorMeshes.set(d.id, g);
+    }
+    this.syncDoorSwing();
+  }
+
+  private syncDoorSwing(): void {
+    for (const d of this.store.state.doors) {
+      const g = this.doorMeshes.get(d.id);
+      if (!g) continue;
+      const open = d.open ? (d.hinge * Math.PI) / 1.7 : 0;
+      if (g.userData.axis === 'z') g.rotation.y = Math.PI / 2 + open;
+      else g.rotation.y = open;
+    }
+  }
+
+  private interactDoor(): void {
+    const { x, z } = { x: this.camera.position.x, z: this.camera.position.z };
+    let best: DoorDef | undefined;
+    let bestD = 1.2;
+    for (const d of this.store.state.doors) {
+      if (!nearDoor(x, z, d, 1.25)) continue;
+      const dist = Math.hypot(x - cmToM(d.x), z - cmToM(d.z));
+      if (dist < bestD) {
+        bestD = dist;
+        best = d;
+      }
+    }
+    if (best) this.store.toggleDoor(best.id);
+  }
+
+  private checkPortal(dt: number): void {
+    this.portalCool = Math.max(0, this.portalCool - dt);
+    if (this.portalCool > 0 || !this.store.state.walkMode) return;
+    const x = this.camera.position.x;
+    const z = this.camera.position.z;
+    this.prompt = '';
+    for (const d of this.store.state.doors) {
+      if (!nearDoor(x, z, d, 1.15)) continue;
+      const lang = this.store.state.lang;
+      const name = d.label ? d.label[lang] : lang === 'uz' ? 'Eshik' : 'Дверь';
+      this.prompt = d.open
+        ? `${name} · E`
+        : `${name} · E`;
+      if (d.open && d.portal && nearDoor(x, z, d, 0.55)) {
+        this.portalCool = 1.1;
+        this.store.enterPortal(d);
+        this.placeAtSpawn();
+        return;
+      }
     }
   }
 
@@ -378,13 +544,16 @@ export class RoomScene {
 
   sync(): void {
     const { room } = this.store.state;
-    const key = `${room.width}x${room.length}x${room.height}:${this.store.state.selectedUnitId}:${this.store.state.interiorWalls.length}`;
+    const key = `${this.store.state.walkSpace}:${this.store.state.walkFloor}:${this.store.state.selectedUnitId}:${room.width}x${room.length}`;
     if (key !== this.roomKey) {
+      const walking = this.store.state.walkMode;
       this.roomKey = key;
       this.rebuildRoom();
-      if (!this.store.state.walkMode) this.frameRoom();
+      if (walking) this.placeAtSpawn();
+      else this.frameRoom();
     }
     this.syncFurniture();
+    this.syncDoorSwing();
     this.applyUserHeight();
   }
 
@@ -399,17 +568,28 @@ export class RoomScene {
       if (this.keys.has('KeyA')) this.fps.moveRight(-speed);
       if (this.keys.has('KeyD')) this.fps.moveRight(speed);
 
-      const { room, userHeightCm, interiorWalls } = this.store.state;
+      const { room, userHeightCm, interiorWalls, doors, placements } = this.store.state;
+      const openS = doors.some((d) => d.open && d.axis === 'x' && d.z > room.length - 20);
+      const openN = doors.some((d) => d.open && d.axis === 'x' && d.z < 20);
+      const openW = doors.some((d) => d.open && d.axis === 'z' && d.x < 20);
+      const openE = doors.some((d) => d.open && d.axis === 'z' && d.x > room.width - 20);
       const resolved = resolveWalk(
         this.camera.position.x,
         this.camera.position.z,
         interiorWalls,
         room.width,
         room.length,
+        doors,
+        placements,
+        openS,
+        openN,
+        openW,
+        openE,
       );
       this.camera.position.x = resolved.x;
       this.camera.position.z = resolved.z;
       this.camera.position.y = cmToM(userHeightCm);
+      this.checkPortal(dt);
     } else {
       this.orbit.update();
     }

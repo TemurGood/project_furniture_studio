@@ -94,6 +94,8 @@ async function boot(): Promise<void> {
   const labPH = el('label', {}, ['', pickH]);
   const labPL = el('label', {}, ['', pickL]);
   const addBtn = el('button', { type: 'button' });
+  const restageBtn = el('button', { type: 'button', className: 'ghost' });
+  const hallBtn = el('button', { type: 'button', className: 'ghost' });
 
   const selectedTitle = el('h2', { className: 'section-title' });
   const selW = numInput('sel-w', 0);
@@ -157,7 +159,7 @@ async function boot(): Promise<void> {
           catalogTitle,
           catalogList,
           el('div', { className: 'field-row', style: 'margin-top:0.55rem' }, [labPW, labPH, labPL]),
-          el('div', { className: 'actions', style: 'margin-top:0.55rem' }, [addBtn]),
+          el('div', { className: 'actions', style: 'margin-top:0.55rem' }, [addBtn, restageBtn, hallBtn]),
         ]),
         el('section', {}, [
           selectedTitle,
@@ -243,6 +245,8 @@ async function boot(): Promise<void> {
     labPH.childNodes[0].textContent = t(lang, 'size.height');
     labPL.childNodes[0].textContent = t(lang, 'size.length');
     addBtn.textContent = t(lang, 'addItem');
+    restageBtn.textContent = t(lang, 'restage');
+    hallBtn.textContent = t(lang, 'hallway');
     selectedTitle.textContent = t(lang, 'selected');
     labSW.childNodes[0].textContent = t(lang, 'size.width');
     labSH.childNodes[0].textContent = t(lang, 'size.height');
@@ -272,6 +276,13 @@ async function boot(): Promise<void> {
     const lang = store.state.lang;
     const { building, selectedFloor, selectedUnitId } = store.state;
     floorStrip.replaceChildren();
+    const pBtn = el('button', {
+      type: 'button',
+      className: `floor-btn${selectedFloor === 0 ? ' active' : ''}`,
+      text: 'P',
+    });
+    pBtn.addEventListener('click', () => store.setFloor(0));
+    floorStrip.append(pBtn);
     for (let f = building.floors; f >= 1; f--) {
       const btn = el('button', {
         type: 'button',
@@ -286,10 +297,11 @@ async function boot(): Promise<void> {
     );
     const unit = store.getSelectedUnit();
     unitMeta.replaceChildren();
-    if (unit) {
+    const loc = store.state.spaceLabel[lang];
+    unitMeta.append(el('div', { className: 'unit-line', text: loc }));
+    if (unit && store.state.walkSpace === 'unit') {
       const pos = unit.slot.corner ? t(lang, 'tower.corner') : t(lang, 'tower.mid');
       unitMeta.append(
-        el('div', { className: 'unit-line', text: `${t(lang, 'tower.unit')} ${unit.number}` }),
         el('div', {
           className: 'unit-line',
           text: `${roomsLabel(unit.rooms, lang)} · ${pos} · ${unit.areaM2} m²`,
@@ -326,7 +338,14 @@ async function boot(): Promise<void> {
   }
 
   function onStoreChange(): void {
-    emptyCta.classList.toggle('visible', store.state.placements.length === 0);
+    emptyCta.classList.toggle(
+      'visible',
+      store.state.walkSpace === 'unit' && store.state.placements.length === 0,
+    );
+    walkBanner.textContent = t(
+      store.state.lang,
+      store.state.walkSpace === 'elevator' ? 'walk.elevator' : 'walk.hint',
+    );
     renderCatalog();
     syncSelectedFields();
     syncPickerFields();
@@ -391,6 +410,12 @@ async function boot(): Promise<void> {
       toasts.show(store.violationMessage(store.state.violations[p.id]), { tone: 'error' });
     }
   });
+  restageBtn.addEventListener('click', () => {
+    if (store.state.walkSpace !== 'unit') return;
+    store.restageFurniture();
+    toasts.show(t(store.state.lang, 'toast.restage'), { tone: 'ok' });
+  });
+  hallBtn.addEventListener('click', () => store.goToHallway());
 
   const bindSel = (input: HTMLInputElement, key: 'width' | 'height' | 'length') => {
     input.addEventListener('change', () => {

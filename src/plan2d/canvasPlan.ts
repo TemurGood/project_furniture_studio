@@ -116,7 +116,7 @@ export class CanvasPlan {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    const { room, placements, selectedId, violations, lang, zones, interiorWalls } = this.store.state;
+    const { room, placements, selectedId, violations, lang, zones, interiorWalls, doors } = this.store.state;
 
     const zoneFill: Record<string, string> = {
       living: 'rgba(196, 165, 116, 0.28)',
@@ -207,6 +207,29 @@ export class CanvasPlan {
         offsetX + (z.x + z.w / 2) * scale,
         offsetY + z.z * scale + 6,
       );
+    }
+
+    // Doors
+    for (const d of doors) {
+      const hx = offsetX + d.x * scale;
+      const hz = offsetY + d.z * scale;
+      ctx.strokeStyle = d.open ? '#3d6b4f' : '#5c4033';
+      ctx.lineWidth = 3;
+      const swing = (d.width * scale) * (d.open ? 0.85 : 1);
+      ctx.beginPath();
+      if (d.axis === 'x') {
+        ctx.moveTo(hx - (d.width * scale) / 2, hz);
+        if (d.open) {
+          ctx.lineTo(hx - (d.width * scale) / 2, hz + d.hinge * swing);
+        } else {
+          ctx.lineTo(hx + (d.width * scale) / 2, hz);
+        }
+      } else {
+        ctx.moveTo(hx, hz - (d.width * scale) / 2);
+        if (d.open) ctx.lineTo(hx + d.hinge * swing, hz - (d.width * scale) / 2);
+        else ctx.lineTo(hx, hz + (d.width * scale) / 2);
+      }
+      ctx.stroke();
     }
 
     // Room outline
