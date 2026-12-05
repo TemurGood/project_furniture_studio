@@ -1,6 +1,6 @@
 import type { InteriorWall, Zone } from './types';
 
-export type WalkSpaceKind = 'unit' | 'corridor' | 'elevator' | 'stairs' | 'parking';
+export type WalkSpaceKind = 'unit' | 'corridor' | 'elevator' | 'stairs' | 'parking' | 'floor';
 
 export interface WalkPortal {
   space: WalkSpaceKind;

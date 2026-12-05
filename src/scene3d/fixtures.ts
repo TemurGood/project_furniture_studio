@@ -43,14 +43,20 @@ export function addZoneFixtures(parent: THREE.Group, zone: Zone): void {
   }
 }
 
-export function addStairMesh(parent: THREE.Group, lengthM: number, widthM: number): void {
+export function addStairMesh(
+  parent: THREE.Group,
+  lengthM: number,
+  widthM: number,
+  originX = 0,
+  originZ = 0,
+): void {
   const wood = new THREE.MeshStandardMaterial({ color: 0x7a6550, roughness: 0.7 });
   const steps = 14;
   const stepL = lengthM / steps;
   const stepH = 0.16;
   for (let i = 0; i < steps; i++) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(widthM * 0.85, stepH, stepL * 0.92), wood);
-    m.position.set(widthM / 2, stepH / 2 + i * 0.02, stepL * (i + 0.5));
+    m.position.set(originX + widthM / 2, stepH / 2 + i * 0.02, originZ + stepL * (i + 0.5));
     m.receiveShadow = true;
     parent.add(m);
   }

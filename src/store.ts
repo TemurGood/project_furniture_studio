@@ -10,18 +10,14 @@ import type {
 import { checkPlacement } from './collide/check';
 import { findPlace } from './collide/findPlace';
 import { footprint, nextRotation } from './collide/aabb';
-import { snapCm, uid } from './units';
+import { cmToM, snapCm, uid } from './units';
 import { loadLang, saveLang, t } from './i18n';
 import type { ApartmentUnit, Building, Facade, InteriorWall, Zone } from './building/types';
 import { generateBuilding, mulberry } from './building/generate';
-import {
-  doorFromWall,
-  entranceDoor,
-  type DoorDef,
-  type WalkSpaceKind,
-} from './building/doors';
-import { keepClearOfDoors, restagePlacements } from './building/restage';
-import { corridorSpace, elevatorSpace, parkingSpace, stairsSpace } from './building/spaces';
+import { type DoorDef, type WalkSpaceKind } from './building/doors';
+import { restagePlacements } from './building/restage';
+import { parkingSpace } from './building/spaces';
+import { buildFloorWorld, type Volume } from './building/floorWorld';
 
 export type Listener = () => void;
 
@@ -48,6 +44,8 @@ export interface AppState {
   walkFloor: number;
   doors: DoorDef[];
   spaceLabel: { ru: string; uz: string };
+  volumes: Volume[];
+  unitSpawns: Record<string, { x: number; z: number }>;
 }
 
 const DEFAULT_ROOM: Room = { width: 400, length: 500, height: 270 };
@@ -88,8 +86,10 @@ export class Store {
       walkFloor: 1,
       doors: [],
       spaceLabel: { ru: 'Квартира', uz: 'Kvartira' },
+      volumes: [],
+      unitSpawns: {},
     };
-    this.applyUnit(firstUnit, false);
+    this.loadLivingFloor(firstUnit.floor, false, 'unit', firstUnit.id);
   }
 
   subscribe(fn: Listener): () => void {
@@ -309,7 +309,19 @@ export class Store {
   setFloor(floor: number): void {
     const f = Math.max(0, Math.min(this.state.building.floors, Math.round(floor)));
     this.state.selectedFloor = f;
+    if (this.state.walkMode) {
+      const here =
+        (f === 0 && this.state.walkSpace === 'parking') ||
+        (f > 0 && this.state.walkSpace === 'floor' && this.state.walkFloor === f);
+      if (here) {
+        this.emit();
+        return;
+      }
+      this.rideElevator(f);
+      return;
+    }
     if (f === 0) this.loadParking(false);
+    else this.loadLivingFloor(f, false, 'corridor');
     this.emit();
   }
 
@@ -318,7 +330,23 @@ export class Store {
     if (!unit) return;
     this.state.selectedFloor = unit.floor;
     this.state.selectedUnitId = unit.id;
-    this.applyUnit(unit, true, keepWalk);
+    const sameFloor = this.state.walkSpace === 'floor' && this.state.walkFloor === unit.floor;
+    if (sameFloor) {
+      const sp = this.state.unitSpawns[id];
+      if (sp && !this.state.walkMode) this.state.spawn = { ...sp };
+      this.emit();
+      return;
+    }
+    this.loadLivingFloor(unit.floor, keepWalk || this.state.walkMode, 'unit', unit.id);
+    this.emit();
+  }
+
+  noteWalkUnit(unitId: string | undefined): void {
+    if (!unitId || unitId === this.state.selectedUnitId) return;
+    this.state.selectedUnitId = unitId;
+    const unit = this.getSelectedUnit();
+    this.state.facades = unit ? [...unit.slot.facades] : [];
+    this.emit();
   }
 
   toggleDoor(id: string): void {
@@ -327,7 +355,7 @@ export class Store {
   }
 
   restageFurniture(): void {
-    if (this.state.walkSpace !== 'unit') return;
+    if (this.state.walkSpace !== 'unit' && this.state.walkSpace !== 'floor') return;
     const rnd = mulberry(Date.now() & 0xfffffff);
     this.state.placements = restagePlacements(
       this.state.placements,
@@ -347,7 +375,7 @@ export class Store {
     this.state.walkFloor = f;
     this.state.selectedFloor = f === 0 ? 0 : f;
     if (f === 0) this.loadParking(true);
-    else this.loadElevator(f, true);
+    else this.loadLivingFloor(f, true, 'elevator');
     this.emit();
   }
 
@@ -355,56 +383,27 @@ export class Store {
     const p = door.portal;
     if (!p) return;
     const keep = this.state.walkMode;
-    if (p.space === 'unit' && p.unitId) {
-      this.selectUnit(p.unitId, keep);
-      const entry = this.state.doors.find((d) => d.kind === 'entry');
-      if (entry) {
-        this.state.doors = this.state.doors.map((d) => (d.id === entry.id ? { ...d, open: true } : d));
-        this.state.spawn = { x: entry.x, z: Math.max(40, this.state.room.length - 90) };
-      }
+    const from = this.state.walkFloor;
+    const dest = p.floor ?? from;
+    if (p.space === 'parking' || dest === 0) {
+      this.loadParking(keep);
+      if (p.spawn) this.state.spawn = { ...p.spawn };
       this.emit();
       return;
     }
-    if (p.space === 'corridor') this.loadCorridor(p.floor ?? this.state.walkFloor, keep, this.getSelectedUnit()?.slot.code);
-    else if (p.space === 'elevator') this.loadElevator(p.floor ?? this.state.walkFloor, keep);
-    else if (p.space === 'stairs') this.loadStairs(p.floor ?? this.state.walkFloor, keep);
-    else if (p.space === 'parking') this.loadParking(keep);
-    if (p.spawn) this.state.spawn = { ...p.spawn };
+    let spawn: 'unit' | 'corridor' | 'elevator' | 'stair-up' | 'stair-down' = 'corridor';
+    if (p.space === 'elevator') spawn = 'elevator';
+    else if (p.space === 'unit') spawn = 'unit';
+    else if (p.space === 'stairs' || p.space === 'floor') spawn = dest > from ? 'stair-up' : 'stair-down';
+    this.loadLivingFloor(dest, keep, spawn, p.unitId);
     this.emit();
-  }
-
-  loadCorridor(floor: number, keepWalk: boolean, fromCode?: string): void {
-    const bp = corridorSpace(floor, fromCode);
-    this.applyBlueprint(bp, 'corridor', floor, keepWalk);
-  }
-
-  loadElevator(floor: number, keepWalk: boolean): void {
-    this.applyBlueprint(elevatorSpace(floor), 'elevator', floor, keepWalk);
-  }
-
-  loadStairs(floor: number, keepWalk: boolean): void {
-    this.applyBlueprint(stairsSpace(floor), 'stairs', floor, keepWalk);
   }
 
   loadParking(keepWalk: boolean): void {
-    this.applyBlueprint(parkingSpace(), 'parking', 0, keepWalk);
+    const bp = parkingSpace();
+    this.state.walkSpace = 'parking';
+    this.state.walkFloor = 0;
     this.state.selectedFloor = 0;
-  }
-
-  goToHallway(): void {
-    const unit = this.getSelectedUnit();
-    this.loadCorridor(unit?.floor ?? this.state.walkFloor, this.state.walkMode, unit?.slot.code);
-    this.emit();
-  }
-
-  private applyBlueprint(
-    bp: ReturnType<typeof corridorSpace>,
-    space: WalkSpaceKind,
-    floor: number,
-    keepWalk: boolean,
-  ): void {
-    this.state.walkSpace = space;
-    this.state.walkFloor = floor;
     this.state.room = { ...bp.room };
     this.state.interiorWalls = bp.walls;
     this.state.zones = bp.zones;
@@ -414,57 +413,62 @@ export class Store {
     this.state.placements = [];
     this.state.selectedId = null;
     this.state.spaceLabel = bp.label;
+    this.state.volumes = [];
+    this.state.unitSpawns = {};
     if (!keepWalk) this.state.walkMode = false;
     this.state.violations = {};
   }
 
-  private applyUnit(unit: ApartmentUnit, emit: boolean, keepWalk = false): void {
-    const { layout } = unit;
-    this.state.walkSpace = 'unit';
-    this.state.walkFloor = unit.floor;
-    this.state.room = { ...layout.room };
-    this.state.interiorWalls = layout.walls;
-    this.state.zones = layout.zones;
-    this.state.facades = [...unit.slot.facades];
-    this.state.spawn = { ...layout.spawn };
-    this.state.spaceLabel = {
-      ru: `Кв. ${unit.number}`,
-      uz: `Kv. ${unit.number}`,
-    };
-    const hall = layout.zones.find((z) => z.kind === 'hall');
-    const doors: DoorDef[] = [];
-    layout.walls.forEach((w, i) => {
-      const d = doorFromWall(w, `int-${unit.id}-${i}`, true);
-      if (d) doors.push(d);
-    });
-    doors.push(
-      entranceDoor(hall, layout.room.width, layout.room.length, {
-        space: 'corridor',
-        floor: unit.floor,
-        unitId: unit.id,
-      }),
+  goToHallway(): void {
+    if (this.state.walkMode && this.state.walkSpace === 'floor') {
+      this.emit();
+      return;
+    }
+    const floor = this.getSelectedUnit()?.floor ?? (this.state.walkFloor || 1);
+    this.loadLivingFloor(Math.max(1, floor), this.state.walkMode, 'corridor');
+    this.emit();
+  }
+
+  inElevator(xM: number, zM: number): boolean {
+    const v = this.state.volumes.find((vol) => vol.kind === 'elevator');
+    if (!v) return this.state.walkSpace === 'elevator';
+    return (
+      xM >= cmToM(v.x) &&
+      xM <= cmToM(v.x + v.w) &&
+      zM >= cmToM(v.z) &&
+      zM <= cmToM(v.z + v.l)
     );
-    this.state.doors = doors;
-    const raw = layout.furniture.map((spec, i) => {
-      const item = this.state.catalog.find((c) => c.id === spec.catalogId);
-      const size = spec.size ?? (item ? { ...item.defaultSize } : { width: 80, height: 80, length: 80 });
-      const { w, l } = footprint(size, spec.rotation);
-      const x = snapCm(Math.max(0, Math.min(spec.x, layout.room.width - w)));
-      const z = snapCm(Math.max(0, Math.min(spec.z, layout.room.length - l)));
-      return {
-        id: `${unit.id}-${spec.catalogId}-${i}`,
-        catalogId: spec.catalogId,
-        size,
-        x,
-        z,
-        rotation: spec.rotation,
-      };
-    });
-    this.state.placements = keepClearOfDoors(raw, doors, layout.walls, layout.room.width, layout.room.length);
+  }
+
+  private loadLivingFloor(
+    floor: number,
+    keepWalk: boolean,
+    spawn: 'unit' | 'corridor' | 'elevator' | 'stair-up' | 'stair-down',
+    unitId?: string,
+  ): void {
+    const f = Math.max(1, Math.min(this.state.building.floors, floor));
+    const world = buildFloorWorld(this.state.building, f, this.state.catalog, unitId ?? this.state.selectedUnitId);
+    this.state.walkSpace = 'floor';
+    this.state.walkFloor = f;
+    this.state.selectedFloor = f;
+    this.state.room = { ...world.room };
+    this.state.interiorWalls = world.walls;
+    this.state.zones = world.zones;
+    this.state.doors = world.doors;
+    this.state.volumes = world.volumes;
+    this.state.unitSpawns = { ...world.unitSpawns };
+    this.state.placements = world.placements;
     this.state.selectedId = null;
+    this.state.spaceLabel = { ...world.label };
+    const unit = this.getSelectedUnit();
+    this.state.facades = unit ? [...unit.slot.facades] : [];
+    if (spawn === 'unit' && unitId && world.unitSpawns[unitId]) this.state.spawn = { ...world.unitSpawns[unitId]! };
+    else if (spawn === 'elevator') this.state.spawn = { ...world.elevatorSpawn };
+    else if (spawn === 'stair-up') this.state.spawn = { ...world.stairUpSpawn };
+    else if (spawn === 'stair-down') this.state.spawn = { ...world.stairDownSpawn };
+    else this.state.spawn = { ...world.corridorSpawn };
     if (!keepWalk) this.state.walkMode = false;
     this.recheckAll();
-    if (emit) this.emit();
   }
 
   footprintOf(p: Placement): { w: number; l: number } {

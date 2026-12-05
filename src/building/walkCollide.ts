@@ -3,6 +3,7 @@ import type { Placement } from '../types';
 import { cmToM } from '../units';
 import { closedDoorBox, type DoorDef } from './doors';
 import type { InteriorWall } from './types';
+import type { Volume } from './floorWorld';
 
 const MARGIN = 0.18;
 
@@ -71,16 +72,43 @@ export function resolveWalk(
   openNorth = false,
   openWest = false,
   openEast = false,
+  volumes: Volume[] = [],
 ): { x: number; z: number } {
   const r = MARGIN;
   let x = xM;
   let z = zM;
-  const minX = openWest ? -0.4 : r;
-  const maxX = openEast ? cmToM(roomW) + 0.4 : cmToM(roomW) - r;
-  const minZ = openNorth ? -0.4 : r;
-  const maxZ = openSouth ? cmToM(roomL) + 0.4 : cmToM(roomL) - r;
-  x = Math.min(maxX, Math.max(minX, x));
-  z = Math.min(maxZ, Math.max(minZ, z));
+  if (!volumes.length) {
+    const minX = openWest ? -0.4 : r;
+    const maxX = openEast ? cmToM(roomW) + 0.4 : cmToM(roomW) - r;
+    const minZ = openNorth ? -0.4 : r;
+    const maxZ = openSouth ? cmToM(roomL) + 0.4 : cmToM(roomL) - r;
+    x = Math.min(maxX, Math.max(minX, x));
+    z = Math.min(maxZ, Math.max(minZ, z));
+  } else {
+    const pad = 0.12;
+    const inside = volumes.some(
+      (v) =>
+        x >= cmToM(v.x) - pad &&
+        x <= cmToM(v.x + v.w) + pad &&
+        z >= cmToM(v.z) - pad &&
+        z <= cmToM(v.z + v.l) + pad,
+    );
+    if (!inside) {
+      let best = volumes[0]!;
+      let bestD = Infinity;
+      for (const v of volumes) {
+        const cx = cmToM(v.x + v.w / 2);
+        const cz = cmToM(v.z + v.l / 2);
+        const d = (x - cx) ** 2 + (z - cz) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = v;
+        }
+      }
+      x = Math.min(cmToM(best.x + best.w) - r, Math.max(cmToM(best.x) + r, x));
+      z = Math.min(cmToM(best.z + best.l) - r, Math.max(cmToM(best.z) + r, z));
+    }
+  }
 
   for (const wall of walls) {
     for (const b of wallBoxes(wall)) {

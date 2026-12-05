@@ -200,6 +200,9 @@ async function boot(): Promise<void> {
     exitBtn.hidden = !on;
     walkBanner.classList.toggle('visible', on);
   });
+  scene.setHudHandler((text) => {
+    walkBanner.textContent = text;
+  });
 
   let lastViolationKey = '';
 
@@ -224,6 +227,7 @@ async function boot(): Promise<void> {
   function applyI18n(): void {
     const lang = store.state.lang;
     document.documentElement.lang = lang;
+    document.title = t(lang, 'page.title');
     brand.textContent = t(lang, 'brand');
     tagline.textContent = t(lang, 'tagline');
     langRu.textContent = t(lang, 'lang.ru');
@@ -299,7 +303,7 @@ async function boot(): Promise<void> {
     unitMeta.replaceChildren();
     const loc = store.state.spaceLabel[lang];
     unitMeta.append(el('div', { className: 'unit-line', text: loc }));
-    if (unit && store.state.walkSpace === 'unit') {
+    if (unit && (store.state.walkSpace === 'unit' || store.state.walkSpace === 'floor')) {
       const pos = unit.slot.corner ? t(lang, 'tower.corner') : t(lang, 'tower.mid');
       unitMeta.append(
         el('div', {
@@ -340,12 +344,12 @@ async function boot(): Promise<void> {
   function onStoreChange(): void {
     emptyCta.classList.toggle(
       'visible',
-      store.state.walkSpace === 'unit' && store.state.placements.length === 0,
+      (store.state.walkSpace === 'unit' || store.state.walkSpace === 'floor') &&
+        store.state.placements.length === 0,
     );
-    walkBanner.textContent = t(
-      store.state.lang,
-      store.state.walkSpace === 'elevator' ? 'walk.elevator' : 'walk.hint',
-    );
+    if (!store.state.walkMode) {
+      walkBanner.textContent = t(store.state.lang, 'walk.hint');
+    }
     renderCatalog();
     syncSelectedFields();
     syncPickerFields();
@@ -411,7 +415,7 @@ async function boot(): Promise<void> {
     }
   });
   restageBtn.addEventListener('click', () => {
-    if (store.state.walkSpace !== 'unit') return;
+    if (store.state.walkSpace !== 'unit' && store.state.walkSpace !== 'floor') return;
     store.restageFurniture();
     toasts.show(t(store.state.lang, 'toast.restage'), { tone: 'ok' });
   });
