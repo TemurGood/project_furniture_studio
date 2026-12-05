@@ -267,7 +267,7 @@ export class RoomScene {
     if (walkSpace === 'unit') this.addWindows(w, l, h);
     for (const z of zones) addZoneFixtures(this.roomGroup, z);
     const corr = volumes.find((v) => v.kind === 'corridor');
-    if (corr) addCorridorDecor(this.roomGroup, corr, mulberry(this.store.state.walkFloor * 91 + 4));
+    if (corr) addCorridorDecor(this.roomGroup, corr, mulberry(this.store.state.walkFloor * 91 + 4), doors);
     this.buildDoors(doors, h);
     if (walkSpace === 'stairs') addStairMesh(this.roomGroup, l, w);
     const stairVol = volumes.find((v) => v.kind === 'stairs');
@@ -484,6 +484,7 @@ export class RoomScene {
     const handle = new THREE.MeshStandardMaterial({ color: 0xc9c4b0, metalness: 0.7, roughness: 0.3 });
     this.doorMeshes.clear();
     for (const d of doors) {
+      if (d.kind === 'stair') continue;
       const g = new THREE.Group();
       const leafW = cmToM(d.width) * 0.96;
       const leafH = Math.min(2.12, heightM * 0.88);
@@ -525,7 +526,7 @@ export class RoomScene {
       if (!g) continue;
       if (g.userData.slide) {
         const hw = g.userData.half as number;
-        const slide = d.open ? hw * 0.92 : 0;
+        const slide = d.open ? hw * 1.08 : 0;
         const left = g.children[0];
         const right = g.children[1];
         if (left) left.position.x = hw / 2 - slide;
@@ -571,6 +572,7 @@ export class RoomScene {
     let best: DoorDef | undefined;
     let bestD = 1.2;
     for (const d of this.store.state.doors) {
+      if (d.kind === 'elevator' || d.kind === 'stair') continue;
       if (!nearDoor(x, z, d, 1.25)) continue;
       const dist = Math.hypot(x - cmToM(d.x), z - cmToM(d.z));
       if (dist < bestD) {

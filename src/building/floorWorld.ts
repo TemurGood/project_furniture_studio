@@ -145,11 +145,12 @@ function perimeterWalls(vol: Volume, doors: DoorDef[], t = 12): InteriorWall[] {
   const { x, z, w, l } = vol;
   const skipWest = vol.kind === 'elevator';
   const skipSouth = vol.kind === 'stairs';
+  const skipEast = vol.kind === 'stairs';
   return [
     ...splitEdge(true, x, z, w, doors, t),
     ...(skipSouth ? [] : splitEdge(true, x, z + l, w, doors, t)),
     ...(skipWest ? [] : splitEdge(false, x, z, l, doors, t)),
-    ...splitEdge(false, x + w, z, l, doors, t),
+    ...(skipEast ? [] : splitEdge(false, x + w, z, l, doors, t)),
   ];
 }
 
@@ -285,10 +286,10 @@ export function buildFloorWorld(
     id: `elev-${floor}`,
     x: corr.w,
     z: 310,
-        width: 120,
-        axis: 'z',
-        hinge: 1,
-        kind: 'elevator',
+    width: 200,
+    axis: 'z',
+    hinge: 1,
+    kind: 'elevator',
     label: { ru: 'Лифт', uz: 'Lift' },
     open: true,
   });
@@ -305,17 +306,23 @@ export function buildFloorWorld(
     l: stairs.l,
   });
   doors.push({
-    id: `stair-${floor}`,
+    id: `stair-open-${floor}`,
     x: 0,
     z: 310,
-    width: 100,
+    width: 180,
     axis: 'z',
     hinge: -1,
     kind: 'stair',
     label: { ru: 'Лестница', uz: 'Zina' },
     open: true,
   });
-  // Floor change is walking the switchback, not a portal door.
+  walls.push({
+    x: stairs.x + stairs.w / 2,
+    z: stairs.z + 50,
+    dx: 0,
+    dz: stairs.l - 100,
+    thickness: 10,
+  });
 
   for (const v of volumes) {
     walls.push(...perimeterWalls(v, doors));
