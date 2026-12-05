@@ -85,7 +85,7 @@ export function resolveWalk(
     x = Math.min(maxX, Math.max(minX, x));
     z = Math.min(maxZ, Math.max(minZ, z));
   } else {
-    const pad = 0.12;
+    const pad = 0.55;
     const inside = volumes.some(
       (v) =>
         x >= cmToM(v.x) - pad &&
@@ -93,7 +93,8 @@ export function resolveWalk(
         z >= cmToM(v.z) - pad &&
         z <= cmToM(v.z + v.l) + pad,
     );
-    if (!inside) {
+    const atOpening = doors.some((d) => d.open && nearDoor(x, z, d, 1.1));
+    if (!inside && !atOpening) {
       let best = volumes[0]!;
       let bestD = Infinity;
       for (const v of volumes) {
@@ -119,7 +120,7 @@ export function resolveWalk(
   }
 
   for (const d of doors) {
-    if (d.open) continue;
+    if (d.open || d.kind === 'elevator') continue;
     const b = closedDoorBox(d);
     const out = pushOut(x, z, cmToM(b.minX) - r, cmToM(b.maxX) + r, cmToM(b.minZ) - r, cmToM(b.maxZ) + r);
     x = out.x;

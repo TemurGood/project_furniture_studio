@@ -332,8 +332,7 @@ export class Store {
     this.state.selectedUnitId = unit.id;
     const sameFloor = this.state.walkSpace === 'floor' && this.state.walkFloor === unit.floor;
     if (sameFloor) {
-      const sp = this.state.unitSpawns[id];
-      if (sp && !this.state.walkMode) this.state.spawn = { ...sp };
+      if (!this.state.walkMode) this.spawnAtSelectedUnit();
       this.emit();
       return;
     }
@@ -428,8 +427,22 @@ export class Store {
     this.emit();
   }
 
+  spawnAtSelectedUnit(): void {
+    const id = this.state.selectedUnitId;
+    const sp = id ? this.state.unitSpawns[id] : undefined;
+    if (sp) this.state.spawn = { ...sp };
+  }
+
   inElevator(xM: number, zM: number): boolean {
-    return this.volumeAt(xM, zM)?.kind === 'elevator' || this.state.walkSpace === 'elevator';
+    const v = this.state.volumes.find((vol) => vol.kind === 'elevator');
+    if (!v) return this.state.walkSpace === 'elevator';
+    const doorInset = 0.45;
+    return (
+      xM > cmToM(v.x) + doorInset &&
+      xM < cmToM(v.x + v.w) - 0.12 &&
+      zM > cmToM(v.z) + 0.12 &&
+      zM < cmToM(v.z + v.l) - 0.12
+    );
   }
 
   volumeAt(xM: number, zM: number): Volume | undefined {

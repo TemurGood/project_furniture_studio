@@ -167,6 +167,7 @@ export class RoomScene {
   }
 
   enterWalk(): void {
+    this.store.spawnAtSelectedUnit();
     this.orbit.enabled = false;
     this.placeAtSpawn();
     this.store.setWalkMode(true);
@@ -182,6 +183,7 @@ export class RoomScene {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     this.orbit.enabled = true;
     this.store.setWalkMode(false);
+    this.store.spawnAtSelectedUnit();
     this.frameRoom();
     this.onWalkChange?.(false);
   }
