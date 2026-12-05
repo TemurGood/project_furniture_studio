@@ -1,4 +1,7 @@
+import { footprint } from '../collide/aabb';
+import type { Placement } from '../types';
 import { cmToM } from '../units';
+import { closedDoorBox, type DoorDef } from './doors';
 import type { InteriorWall } from './types';
 
 const MARGIN = 0.18;
@@ -36,35 +39,84 @@ function wallBoxes(wall: InteriorWall): Array<{ minX: number; maxX: number; minZ
   return boxes;
 }
 
-/** Keep a camera (meters) outside interior walls (cm). */
-export function resolveWalk(xM: number, zM: number, walls: InteriorWall[], roomW: number, roomL: number): {
-  x: number;
-  z: number;
-} {
+function pushOut(
+  x: number,
+  z: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+): { x: number; z: number } {
+  if (x <= minX || x >= maxX || z <= minZ || z >= maxZ) return { x, z };
+  const dxL = x - minX;
+  const dxR = maxX - x;
+  const dzT = z - minZ;
+  const dzB = maxZ - z;
+  const m = Math.min(dxL, dxR, dzT, dzB);
+  if (m === dxL) return { x: minX, z };
+  if (m === dxR) return { x: maxX, z };
+  if (m === dzT) return { x, z: minZ };
+  return { x, z: maxZ };
+}
+
+export function resolveWalk(
+  xM: number,
+  zM: number,
+  walls: InteriorWall[],
+  roomW: number,
+  roomL: number,
+  doors: DoorDef[],
+  placements: Placement[],
+  openSouth = false,
+  openNorth = false,
+  openWest = false,
+  openEast = false,
+): { x: number; z: number } {
+  const r = MARGIN;
   let x = xM;
   let z = zM;
-  const r = MARGIN;
-  x = Math.min(cmToM(roomW) - r, Math.max(r, x));
-  z = Math.min(cmToM(roomL) - r, Math.max(r, z));
+  const minX = openWest ? -0.4 : r;
+  const maxX = openEast ? cmToM(roomW) + 0.4 : cmToM(roomW) - r;
+  const minZ = openNorth ? -0.4 : r;
+  const maxZ = openSouth ? cmToM(roomL) + 0.4 : cmToM(roomL) - r;
+  x = Math.min(maxX, Math.max(minX, x));
+  z = Math.min(maxZ, Math.max(minZ, z));
 
   for (const wall of walls) {
     for (const b of wallBoxes(wall)) {
-      const minX = cmToM(b.minX) - r;
-      const maxX = cmToM(b.maxX) + r;
-      const minZ = cmToM(b.minZ) - r;
-      const maxZ = cmToM(b.maxZ) + r;
-      if (x > minX && x < maxX && z > minZ && z < maxZ) {
-        const dxL = x - minX;
-        const dxR = maxX - x;
-        const dzT = z - minZ;
-        const dzB = maxZ - z;
-        const m = Math.min(dxL, dxR, dzT, dzB);
-        if (m === dxL) x = minX;
-        else if (m === dxR) x = maxX;
-        else if (m === dzT) z = minZ;
-        else z = maxZ;
-      }
+      const out = pushOut(x, z, cmToM(b.minX) - r, cmToM(b.maxX) + r, cmToM(b.minZ) - r, cmToM(b.maxZ) + r);
+      x = out.x;
+      z = out.z;
     }
   }
+
+  for (const d of doors) {
+    if (d.open) continue;
+    const b = closedDoorBox(d);
+    const out = pushOut(x, z, cmToM(b.minX) - r, cmToM(b.maxX) + r, cmToM(b.minZ) - r, cmToM(b.maxZ) + r);
+    x = out.x;
+    z = out.z;
+  }
+
+  for (const p of placements) {
+    const { w, l } = footprint(p.size, p.rotation);
+    const out = pushOut(
+      x,
+      z,
+      cmToM(p.x) - r,
+      cmToM(p.x + w) + r,
+      cmToM(p.z) - r,
+      cmToM(p.z + l) + r,
+    );
+    x = out.x;
+    z = out.z;
+  }
+
   return { x, z };
+}
+
+export function nearDoor(xM: number, zM: number, d: DoorDef, maxM = 1.15): boolean {
+  const dx = xM - cmToM(d.x);
+  const dz = zM - cmToM(d.z);
+  return Math.hypot(dx, dz) < maxM;
 }

@@ -12,7 +12,7 @@ export const SLOTS: UnitSlot[] = [
   { code: 'F', col: 2, row: 1, corner: true, facades: ['S', 'E'] },
 ];
 
-function mulberry(seed: number): () => number {
+export function mulberry(seed: number): () => number {
   let t = seed >>> 0;
   return () => {
     t += 0x6d2b79f5;

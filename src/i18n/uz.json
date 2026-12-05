@@ -13,6 +13,8 @@
   "room.height": "Balandlik, sm",
   "catalog": "Katalog",
   "addItem": "Qo‘shish",
+  "restage": "Tasodifiy joylash",
+  "hallway": "Koridor / lift",
   "selected": "Tanlangan",
   "size.width": "Kenglik",
   "size.height": "Balandlik",
@@ -42,7 +44,7 @@
   "tower.facade": "Fasadlar",
   "tower.hint": "Burchakdagi kvartiralar boshqa reja va ikki tomon oynaga ega. Sxemadan tanlang.",
   "order.unit": "Kvartira arizasi",
-  "hint.keys": "R — aylantirish · Delete — o‘chirish · Esc — chiqish",
+  "hint.keys": "R — aylantirish · Delete — o‘chirish · E — eshik · Esc — sayrdan chiqish",
   "toast.wallOverflow": "Devordan chiqish: {axis} bo‘yicha {n} sm yetmaydi",
   "toast.overlap": "«{name}» bilan kesishish",
   "toast.findOk": "Joy topildi",
@@ -52,5 +54,7 @@
   "axis.length": "uzunlik",
   "axis.both": "kenglik va uzunlik",
   "cm": "sm",
-  "walk.hint": "WASD — harakat · sichqoncha — qarash · Esc — chiqish"
+  "walk.hint": "WASD — yurish · E — eshik · sichqoncha — qarash · Esc — chiqish",
+  "walk.elevator": "Lift: 1–9 qavat · 0 = 10 · P = parking · −/+ · E — eshik",
+  "toast.restage": "Mebel qayta joylashtirildi, yo‘laklar ochiq"
 }
