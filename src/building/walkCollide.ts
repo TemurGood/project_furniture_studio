@@ -93,7 +93,9 @@ export function resolveWalk(
         z >= cmToM(v.z) - pad &&
         z <= cmToM(v.z + v.l) + pad,
     );
-    const atOpening = doors.some((d) => d.open && nearDoor(x, z, d, 1.1));
+    const atOpening = doors.some(
+      (d) => (d.open || d.kind === 'elevator' || d.kind === 'stair') && nearDoor(x, z, d, d.kind === 'elevator' ? 2.4 : 1.3),
+    );
     if (!inside && !atOpening) {
       let best = volumes[0]!;
       let bestD = Infinity;
@@ -111,11 +113,11 @@ export function resolveWalk(
     }
   }
 
-  const elevOpen = doors.filter((d) => d.kind === 'elevator');
+  const elevOpen = doors.filter((d) => d.kind === 'elevator' || d.kind === 'stair');
   for (const wall of walls) {
     for (const b of wallBoxes(wall)) {
       const hitsElev = elevOpen.some((d) => {
-        const c = closedDoorBox(d, 80);
+        const c = closedDoorBox(d, 220);
         return b.maxX > c.minX && b.minX < c.maxX && b.maxZ > c.minZ && b.minZ < c.maxZ;
       });
       if (hitsElev) continue;

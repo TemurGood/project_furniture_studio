@@ -540,10 +540,11 @@ export class Store {
     if (dest > this.state.building.floors) return;
     this.loadLivingFloor(dest, true, 'stair-mid');
     const st = this.state.volumes.find((v) => v.kind === 'stairs');
-    if (st) {
+    const corr = this.state.volumes.find((v) => v.kind === 'corridor');
+    if (st && corr) {
       this.state.walkResume = {
-        x: st.x + st.w * (dir > 0 ? 0.22 : 0.78),
-        z: st.z + st.l * 0.38,
+        x: corr.x + 90,
+        z: st.z + st.l * 0.5,
       };
     }
     this.emit();

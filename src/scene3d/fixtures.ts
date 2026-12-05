@@ -87,15 +87,14 @@ export function addStairMesh(
   land.position.set(originX + widthM / 2, half, originZ + 0.4);
   land.receiveShadow = true;
   parent.add(land);
-  const divider = new THREE.Mesh(new THREE.BoxGeometry(0.08, STAIR_RISE + 0.2, lengthM * 0.88), rail);
-  divider.position.set(originX + widthM / 2, (STAIR_RISE + 0.2) / 2, originZ + lengthM * 0.48);
-  parent.add(divider);
+  void rail;
 }
 
 export function addCorridorDecor(
   parent: THREE.Group,
   corr: { x: number; z: number; w: number; l: number },
   rnd: () => number,
+  doors: Array<{ x: number; z: number; width: number; axis: 'x' | 'z' }> = [],
 ): void {
   const x0 = cmToM(corr.x);
   const z0 = cmToM(corr.z);
@@ -113,11 +112,18 @@ export function addCorridorDecor(
   const leaf = new THREE.MeshStandardMaterial({ color: 0x3d6b4f, roughness: 0.55 });
   const frame = new THREE.MeshStandardMaterial({ color: 0xc9b07a, roughness: 0.4, metalness: 0.25 });
   const paints = [0x7a5a48, 0x4a5c6b, 0x8a6a4a, 0x5c4a62];
+  const nearDoorway = (x: number, z: number) =>
+    doors.some((d) => {
+      const dx = x - cmToM(d.x);
+      const dz = z - cmToM(d.z);
+      return Math.hypot(dx, dz) < 1.35;
+    });
   const plants = Math.max(3, Math.floor(w / 4.2));
   for (let i = 0; i < plants; i++) {
     const t = (i + 0.5) / plants;
     const x = x0 + w * t;
     const z = z0 + (i % 2 === 0 ? 0.45 : l - 0.45);
+    if (nearDoorway(x, z)) continue;
     const g = new THREE.Group();
     box(g, 0.28, 0.32, 0.28, 0, 0.16, 0, pot);
     box(g, 0.08, 0.55, 0.08, 0, 0.55, 0, leaf);
@@ -131,6 +137,7 @@ export function addCorridorDecor(
     const t = (i + 0.6) / pics;
     const x = x0 + w * t;
     const z = z0 + (i % 2 === 0 ? 0.08 : l - 0.08);
+    if (nearDoorway(x, z)) continue;
     const pw = 0.7 + rnd() * 0.25;
     const ph = 0.5 + rnd() * 0.2;
     const g = new THREE.Group();
