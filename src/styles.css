@@ -325,8 +325,15 @@ label {
   font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(28, 20, 16, 0.55);
+  color: rgba(28, 20, 16, 0.62);
+  background: rgba(243, 234, 220, 0.72);
+  padding: 0.2rem 0.45rem;
   pointer-events: none;
+}
+
+.pane-3d .pane-label {
+  color: rgba(243, 234, 220, 0.92);
+  background: rgba(28, 20, 16, 0.45);
 }
 
 #plan-canvas {

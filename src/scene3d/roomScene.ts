@@ -142,9 +142,12 @@ export class RoomScene {
     const w = cmToM(room.width);
     const l = cmToM(room.length);
     const h = cmToM(room.height);
-    this.camera.position.set(w * 0.85, h * 0.75, l * 1.35);
-    this.orbit.target.set(w / 2, h * 0.35, l / 2);
+    // High 3/4 corner view so floor + furniture are visible immediately.
+    const span = Math.max(w, l);
+    this.camera.position.set(w * 0.55 + span * 0.55, Math.max(h * 1.15, span * 0.7), l * 0.55 + span * 0.55);
+    this.orbit.target.set(w / 2, h * 0.2, l / 2);
     this.orbit.update();
+    this.applyUserHeight();
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -183,13 +186,14 @@ export class RoomScene {
     floor.receiveShadow = true;
     this.roomGroup.add(floor);
 
+    // Inward-facing only so orbit camera outside the box can see into the room.
     const wallMat = new THREE.MeshStandardMaterial({
       color: 0xe8dcc8,
       roughness: 0.9,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
     });
     const walls: Array<[number, number, number, number, number, number]> = [
-      // w, h, x, y, z, rotY
+      // w, h, x, y, z, rotY — normals point into the room
       [w, h, w / 2, h / 2, 0, 0],
       [w, h, w / 2, h / 2, l, Math.PI],
       [l, h, 0, h / 2, l / 2, Math.PI / 2],

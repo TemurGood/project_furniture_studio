@@ -25,6 +25,7 @@
   "order.note": "Izoh",
   "order.submit": "Buyurtmani yuborish",
   "order.download": "JSON yuklab olish",
+  "order.downloaded": "Buyurtma JSON yuklab olindi",
   "order.success": "Buyurtma saqlandi",
   "order.fail": "Serverga saqlanmadi — JSON yuklab oling",
   "plan2d": "2D reja",

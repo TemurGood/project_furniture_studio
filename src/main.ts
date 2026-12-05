@@ -357,7 +357,7 @@ async function boot(): Promise<void> {
   });
   downloadBtn.addEventListener('click', () => {
     downloadOrderJson(buildOrder(store, contactInput.value, noteInput.value));
-    toasts.show(t(store.state.lang, 'order.download'), { tone: 'ok' });
+    toasts.show(t(store.state.lang, 'order.downloaded'), { tone: 'ok' });
   });
 
   window.addEventListener('keydown', (e) => {

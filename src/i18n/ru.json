@@ -25,6 +25,7 @@
   "order.note": "Комментарий",
   "order.submit": "Отправить заявку",
   "order.download": "Скачать заявку JSON",
+  "order.downloaded": "Заявка скачана (JSON)",
   "order.success": "Заявка сохранена",
   "order.fail": "Не удалось сохранить на сервер — скачайте JSON",
   "plan2d": "План 2D",
