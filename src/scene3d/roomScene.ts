@@ -27,6 +27,16 @@ interface FurnMesh {
   baseColors: THREE.Color[];
 }
 
+export interface WalkHudFrame {
+  hint: string;
+  locTitle: string;
+  locDetail: string;
+  xM: number;
+  zM: number;
+  yaw: number;
+  inElevator: boolean;
+}
+
 export class RoomScene {
   private store: Store;
   private container: HTMLElement;
@@ -42,10 +52,11 @@ export class RoomScene {
   private keys = new Set<string>();
   private clock = new THREE.Clock();
   private onWalkChange?: (on: boolean) => void;
-  private onHud?: (text: string) => void;
+  private onHud?: (frame: WalkHudFrame) => void;
   private doorMeshes = new Map<string, THREE.Group>();
   private portalCool = 0;
   private prompt = '';
+  private cabinHold = false;
 
   constructor(container: HTMLElement, store: Store) {
     this.container = container;
@@ -84,6 +95,7 @@ export class RoomScene {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     this.fps.addEventListener('unlock', () => {
+      if (this.cabinHold) return;
       if (this.store.state.walkMode) this.exitWalk();
     });
 
@@ -101,8 +113,13 @@ export class RoomScene {
     this.onWalkChange = fn;
   }
 
-  setHudHandler(fn: (text: string) => void): void {
+  setHudHandler(fn: (frame: WalkHudFrame) => void): void {
     this.onHud = fn;
+  }
+
+  relockLook(): void {
+    this.cabinHold = false;
+    if (this.store.state.walkMode) this.fps.lock();
   }
 
   walkPrompt(): string {
@@ -160,6 +177,7 @@ export class RoomScene {
   }
 
   exitWalk(): void {
+    this.cabinHold = false;
     if (this.fps.isLocked) this.fps.unlock();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     this.orbit.enabled = true;
@@ -514,18 +532,24 @@ export class RoomScene {
     const x = this.camera.position.x;
     const z = this.camera.position.z;
     this.prompt = '';
+    const lang = this.store.state.lang;
     for (const d of this.store.state.doors) {
-      if (!nearDoor(x, z, d, 1.15)) continue;
-      const lang = this.store.state.lang;
+      if (!nearDoor(x, z, d, 1.35)) continue;
       const name = d.label ? d.label[lang] : lang === 'uz' ? 'Eshik' : 'Дверь';
-      this.prompt = d.open
-        ? `${name} · E`
-        : `${name} · E`;
-      if (d.open && d.portal && nearDoor(x, z, d, 0.55)) {
-        this.portalCool = 1.1;
-        this.store.enterPortal(d);
-        this.placeAtSpawn();
-        return;
+      if (d.portal) {
+        const dest = d.portal.floor ?? this.store.state.walkFloor;
+        if (d.portal.space === 'parking' || dest === 0) this.prompt = t(lang, 'walk.toParking');
+        else if (d.portal.space === 'elevator') this.prompt = t(lang, 'walk.toElevator');
+        else if (dest > this.store.state.walkFloor) this.prompt = t(lang, 'walk.stairUp', { n: dest });
+        else this.prompt = t(lang, 'walk.stairDown', { n: dest });
+        if (d.open && nearDoor(x, z, d, 0.95)) {
+          this.portalCool = 1.4;
+          this.store.enterPortal(d);
+          this.placeAtSpawn();
+          return;
+        }
+      } else {
+        this.prompt = `${name} · E`;
       }
     }
   }
@@ -616,7 +640,7 @@ export class RoomScene {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
-    if (this.store.state.walkMode && this.fps.isLocked) {
+    if (this.store.state.walkMode && (this.fps.isLocked || this.cabinHold)) {
       const speed = 2.2 * dt;
       if (this.keys.has('KeyW')) this.fps.moveForward(speed);
       if (this.keys.has('KeyS')) this.fps.moveForward(-speed);
@@ -657,10 +681,26 @@ export class RoomScene {
       this.store.noteWalkUnit(here?.unitId);
       this.checkPortal(dt);
       const lang = this.store.state.lang;
+      const inEl = this.store.inElevator(resolved.x, resolved.z);
+      if (inEl && !this.cabinHold) {
+        this.cabinHold = true;
+        if (this.fps.isLocked) this.fps.unlock();
+      } else if (!inEl && this.cabinHold) {
+        this.cabinHold = false;
+      }
+      const loc = this.store.walkLocation(resolved.x, resolved.z);
       const door = this.walkPrompt();
-      let hud = t(lang, this.store.inElevator(resolved.x, resolved.z) ? 'walk.elevator' : 'walk.hint');
-      if (door) hud = door;
-      this.onHud?.(hud);
+      let hint = t(lang, inEl ? 'walk.elevator' : 'walk.hint');
+      if (door) hint = door;
+      this.onHud?.({
+        hint,
+        locTitle: loc.title,
+        locDetail: loc.detail,
+        xM: resolved.x,
+        zM: resolved.z,
+        yaw: this.camera.rotation.y,
+        inElevator: inEl,
+      });
     } else {
       this.orbit.update();
     }

@@ -4,6 +4,7 @@ import { Store } from './store';
 import { t } from './i18n';
 import { CanvasPlan } from './plan2d/canvasPlan';
 import { RoomScene } from './scene3d/roomScene';
+import { MiniMap } from './ui/minimap';
 import { ToastStack } from './ui/toasts';
 import { downloadOrderJson, buildOrder, submitOrder } from './ui/orders';
 import { renderFloorPlate } from './ui/towerPlate';
@@ -126,6 +127,18 @@ async function boot(): Promise<void> {
   const viewLabel = el('div', { className: 'pane-label' });
   const emptyCta = el('div', { className: 'empty-cta' });
   const walkBanner = el('div', { className: 'walk-banner' });
+  const locHud = el('div', { className: 'walk-loc' });
+  const locTitle = el('div', { className: 'walk-loc-title' });
+  const locDetail = el('div', { className: 'walk-loc-detail' });
+  locHud.append(locTitle, locDetail);
+  const mapWrap = el('div', { className: 'walk-map' });
+  const mapLabel = el('div', { className: 'walk-map-label' });
+  const mapCanvas = el('canvas', { id: 'mini-map' }) as HTMLCanvasElement;
+  mapWrap.append(mapLabel, mapCanvas);
+  const elevPanel = el('div', { className: 'elev-panel' });
+  const elevTitle = el('h3');
+  const elevGrid = el('div', { className: 'elev-grid' });
+  elevPanel.append(elevTitle, elevGrid);
 
   const canvas = el('canvas', { id: 'plan-canvas' }) as HTMLCanvasElement;
   const sceneRoot = el('div', { id: 'scene-root' });
@@ -185,7 +198,7 @@ async function boot(): Promise<void> {
       ]),
       el('main', { className: 'workspace' }, [
         el('div', { className: 'pane pane-2d' }, [planLabel, canvas, emptyCta]),
-        el('div', { className: 'pane pane-3d' }, [viewLabel, sceneRoot, walkBanner]),
+        el('div', { className: 'pane pane-3d' }, [viewLabel, sceneRoot]),
       ]),
     ]),
     toastRoot,
@@ -194,14 +207,55 @@ async function boot(): Promise<void> {
   const toasts = new ToastStack(toastRoot);
   const plan = new CanvasPlan(canvas, store);
   const scene = new RoomScene(sceneRoot, store);
+  sceneRoot.append(locHud, walkBanner, mapWrap, elevPanel);
+  const mini = new MiniMap(mapCanvas, store);
+  mini.resize();
+
+  function renderElevGrid(): void {
+    const floors = store.state.building.floors;
+    const cur = store.state.walkFloor;
+    elevGrid.replaceChildren();
+    const mk = (label: string, floor: number) => {
+      const b = el('button', {
+        type: 'button',
+        className: floor === cur ? 'is-on' : '',
+        text: label,
+      });
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        store.rideElevator(floor);
+        scene.relockLook();
+      });
+      elevGrid.append(b);
+    };
+    mk(t(store.state.lang, 'elev.park'), 0);
+    for (let f = 1; f <= floors; f++) mk(String(f), f);
+  }
+
+  let lastElevKey = '';
 
   scene.setWalkChangeHandler((on) => {
     enterBtn.hidden = on;
     exitBtn.hidden = !on;
     walkBanner.classList.toggle('visible', on);
+    locHud.classList.toggle('visible', on);
+    mapWrap.classList.toggle('visible', on);
+    if (!on) elevPanel.classList.remove('visible');
   });
-  scene.setHudHandler((text) => {
-    walkBanner.textContent = text;
+  scene.setHudHandler((frame) => {
+    walkBanner.textContent = frame.hint;
+    locTitle.textContent = frame.locTitle;
+    locDetail.textContent = frame.locDetail;
+    mini.draw(frame.xM, frame.zM, frame.yaw);
+    const showCabin = frame.inElevator;
+    elevPanel.classList.toggle('visible', showCabin);
+    if (showCabin) {
+      const k = `${store.state.walkFloor}:${store.state.lang}`;
+      if (k !== lastElevKey) {
+        lastElevKey = k;
+        renderElevGrid();
+      }
+    }
   });
 
   let lastViolationKey = '';
@@ -269,6 +323,8 @@ async function boot(): Promise<void> {
     viewLabel.textContent = t(lang, 'view3d');
     emptyCta.textContent = t(lang, 'empty.cta');
     walkBanner.textContent = t(lang, 'walk.hint');
+    elevTitle.textContent = t(lang, 'elev.title');
+    mapLabel.textContent = t(lang, 'map.title');
     root.classList.remove('fade-lang');
     void (root as HTMLElement).offsetWidth;
     root.classList.add('fade-lang');

@@ -220,7 +220,7 @@ export function parkingSpace(): SpaceBlueprint {
       hinge: 1,
       kind: 'elevator',
       label: { ru: 'Лифт', uz: 'Lift' },
-      portal: { space: 'elevator', floor: 0, spawn: { x: 40, z: 110 } },
+      portal: { space: 'elevator', floor: 1 },
       open: true,
     },
     {
