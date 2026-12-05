@@ -32,19 +32,30 @@ npm run preview
 Prefer bundled `.glb` under `public/models/` referenced from catalog `model` paths.  
 When a model is missing, furniture renders as a **parametric box** and the UI shows a placeholder note (RU/UZ).
 
-## Deploy notes (do not deploy in stage 1)
+## Deploy (Vercel)
 
-Structure is Vercel-ready:
+Verified: `npm run build` + `vercel.json` + `api/orders` work as a Vite SPA on Vercel.
 
-1. Connect this Git repository in the Vercel dashboard.
-2. Framework preset: Vite (or Other).
-3. Build command: `npm run build`
-4. Output directory: `dist`
-5. `vercel.json` already sets SPA rewrites; `api/orders.ts` is the serverless route.
+**Dashboard (shortest path after a GitHub mirror exists):**
+
+1. Push `main` to GitHub (Vercel prefers GitHub; Origin alone is fine for source control).
+2. [vercel.com/new](https://vercel.com/new) → Import the GitHub repo.
+3. Framework: **Vite** · Build: `npm run build` · Output: `dist`.
+4. Deploy. SPA rewrites and `/api/orders` come from `vercel.json` / `api/orders.ts` — no env secrets for stage 1.
+
+**Origin → GitHub mirror (one-time):**
+
+```bash
+# Create empty TemurGood/Good_Furniture_Studio on GitHub first, then:
+git remote add github https://github.com/TemurGood/Good_Furniture_Studio.git
+git push -u github main
+```
+
+**CLI (optional):** `npx vercel login` then `npx vercel --prod`. Without login: `npx vercel deploy --temporary --yes` produces a claimable preview URL.
+
+**Redeploy:** push to the connected Git branch, or Project → Deployments → Redeploy, or `npx vercel --prod`.
 
 **Orders on Vercel:** serverless FS is ephemeral. Stage 1 relies on the client **«Скачать заявку JSON»** download for durable capture; durable cloud storage is a later stage.
-
-**Do not deploy from this stage-1 work** — only keep the structure and these notes.
 
 ## Keyboard
 
