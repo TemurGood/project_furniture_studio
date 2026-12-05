@@ -222,7 +222,9 @@ async function boot(): Promise<void> {
         text: label,
       });
       b.addEventListener('click', (e) => {
+        e.preventDefault();
         e.stopPropagation();
+        (e.currentTarget as HTMLButtonElement).blur();
         store.rideElevator(floor);
         scene.relockLook();
       });

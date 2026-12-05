@@ -283,10 +283,10 @@ export function buildFloorWorld(
     id: `elev-${floor}`,
     x: corr.w,
     z: 310,
-    width: 100,
-    axis: 'z',
-    hinge: 1,
-    kind: 'elevator',
+        width: 120,
+        axis: 'z',
+        hinge: 1,
+        kind: 'elevator',
     label: { ru: 'Лифт', uz: 'Lift' },
     open: true,
   });
@@ -381,7 +381,7 @@ export function buildFloorWorld(
   const elevV = volumes.find((v) => v.kind === 'elevator')!;
   const stV = volumes.find((v) => v.kind === 'stairs')!;
   pack.corridorSpawn = { x: corrV.x + corrV.w / 2, z: corrV.z + corrV.l / 2 };
-  pack.elevatorSpawn = { x: elevV.x + elevV.w / 2, z: elevV.z + elevV.l / 2 };
+  pack.elevatorSpawn = { x: elevV.x + 70, z: elevV.z + elevV.l / 2 };
   pack.stairUpSpawn = { x: stV.x + stV.w / 2, z: stV.z + 90 };
   pack.stairDownSpawn = { x: stV.x + stV.w / 2, z: stV.z + stV.l - 90 };
   pack.stairMidSpawn = { x: stV.x + stV.w / 2, z: stV.z + stV.l / 2 };
