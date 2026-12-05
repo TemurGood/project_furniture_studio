@@ -144,13 +144,11 @@ function splitEdge(
 function perimeterWalls(vol: Volume, doors: DoorDef[], t = 12): InteriorWall[] {
   const { x, z, w, l } = vol;
   const skipWest = vol.kind === 'elevator';
-  const skipSouth = vol.kind === 'stairs';
-  const skipEast = vol.kind === 'stairs';
   return [
     ...splitEdge(true, x, z, w, doors, t),
-    ...(skipSouth ? [] : splitEdge(true, x, z + l, w, doors, t)),
+    ...splitEdge(true, x, z + l, w, doors, t),
     ...(skipWest ? [] : splitEdge(false, x, z, l, doors, t)),
-    ...(skipEast ? [] : splitEdge(false, x + w, z, l, doors, t)),
+    ...splitEdge(false, x + w, z, l, doors, t),
   ];
 }
 
@@ -376,5 +374,100 @@ export function buildFloorWorld(
     ...pack,
     room: { width: Math.ceil(maxX + pad), length: Math.ceil(maxZ + pad), height: 300 },
     label: { ru: `Этаж ${floor}`, uz: `${floor}-qavat` },
+  };
+}
+
+/** Underground garage with marked lift and stairs back to floor 1. */
+export function buildParkingWorld(): FloorWorld {
+  const walls: InteriorWall[] = [];
+  const zones: Zone[] = [];
+  const doors: DoorDef[] = [];
+  const volumes: Volume[] = [];
+  const garage: Volume = { x: 0, z: 0, w: 2800, l: 2200, kind: 'parking' };
+  const elev: Volume = { x: 2580, z: 80, w: 220, l: 220, kind: 'elevator' };
+  const stairs: Volume = { x: 40, z: 40, w: 280, l: 900, kind: 'stairs' };
+  volumes.push(elev, stairs, garage);
+  zones.push(
+    {
+      id: 'park-hall',
+      kind: 'hall',
+      name: { ru: 'Паркинг', uz: 'Parking' },
+      x: garage.x,
+      z: garage.z,
+      w: garage.w,
+      l: garage.l,
+    },
+    {
+      id: 'park-elev',
+      kind: 'hall',
+      name: { ru: 'Лифт', uz: 'Lift' },
+      x: elev.x,
+      z: elev.z,
+      w: elev.w,
+      l: elev.l,
+    },
+    {
+      id: 'park-stairs',
+      kind: 'hall',
+      name: { ru: 'Лестница', uz: 'Zina' },
+      x: stairs.x,
+      z: stairs.z,
+      w: stairs.w,
+      l: stairs.l,
+    },
+  );
+  doors.push({
+    id: 'park-elev',
+    x: elev.x,
+    z: elev.z + elev.l / 2,
+    width: 200,
+    axis: 'z',
+    hinge: 1,
+    kind: 'elevator',
+    label: { ru: 'Лифт', uz: 'Lift' },
+    open: true,
+  });
+  doors.push({
+    id: 'park-stairs',
+    x: stairs.x + stairs.w,
+    z: stairs.z + 310,
+    width: 180,
+    axis: 'z',
+    hinge: 1,
+    kind: 'stair',
+    label: { ru: 'Лестница', uz: 'Zina' },
+    open: true,
+  });
+  walls.push({
+    x: stairs.x + stairs.w / 2,
+    z: stairs.z + 50,
+    dx: 0,
+    dz: stairs.l - 100,
+    thickness: 10,
+  });
+  walls.push(...perimeterWalls(garage, doors));
+  walls.push(...perimeterWalls(elev, doors));
+  walls.push(...perimeterWalls(stairs, doors));
+
+  const corridorSpawn = { x: 520, z: 520 };
+  const elevatorSpawn = { x: elev.x + 70, z: elev.z + elev.l / 2 };
+  const stairDownSpawn = { x: stairs.x + stairs.w * 0.25, z: stairs.z + stairs.l - 90 };
+  const stairUpSpawn = { x: stairs.x + stairs.w * 0.75, z: stairs.z + 90 };
+  const stairMidSpawn = { x: stairs.x + 90, z: stairs.z + 310 };
+  return {
+    room: { width: garage.w, length: garage.l, height: 280 },
+    walls,
+    zones,
+    doors,
+    placements: [],
+    volumes,
+    spawn: stairDownSpawn,
+    label: { ru: 'Подземный паркинг', uz: 'Yer osti parking' },
+    elevatorSpawn,
+    corridorSpawn,
+    unitSpawns: {},
+    stairUpSpawn,
+    stairDownSpawn,
+    stairMidSpawn,
   };
 }

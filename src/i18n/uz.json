@@ -59,7 +59,7 @@
   "walk.elevator": "Lift: paneldan qavat tanlang · 1–9 · 0=10 · Shift+1–6 = 11–16 · P parking",
   "walk.stairUp": "Zina · {n}-qavatga ko‘tarilish",
   "walk.stairDown": "Zina · {n}-qavatga tushish",
-  "walk.toParking": "Parking — teshikka kiring",
+  "walk.toParking": "Parking · xaritada zina (S) tepaga",
   "walk.toElevator": "Lift — kabinaga kiring",
   "hud.floor": "{n}-qavat",
   "hud.parking": "Parking",

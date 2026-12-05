@@ -158,11 +158,16 @@ export class RoomScene {
   }
 
   private placeAtSpawn(): void {
-    const { room, userHeightCm, spawn } = this.store.state;
+    const { room, userHeightCm, spawn, volumes } = this.store.state;
     const sx = cmToM(spawn.x);
     const sz = cmToM(spawn.z);
     this.camera.position.set(sx, cmToM(userHeightCm), sz);
-    this.camera.lookAt(cmToM(room.width) / 2, cmToM(userHeightCm), cmToM(room.length) / 2);
+    const elev = volumes.find((v) => v.kind === 'elevator');
+    if (elev && this.store.inElevator(sx, sz)) {
+      this.camera.lookAt(cmToM(elev.x) - 1.2, cmToM(userHeightCm), cmToM(elev.z + elev.l / 2));
+    } else {
+      this.camera.lookAt(cmToM(room.width) / 2, cmToM(userHeightCm), cmToM(room.length) / 2);
+    }
     this.applyUserHeight();
   }
 
@@ -249,12 +254,10 @@ export class RoomScene {
       this.addVolumeCeilings(volumes, h, walkSpace);
     } else {
       this.addShellWalls(w, l, h, doors);
-      const ceil = new THREE.Mesh(
+          const ceil = new THREE.Mesh(
         new THREE.PlaneGeometry(w, l),
         new THREE.MeshStandardMaterial({
-          color: walkSpace === 'parking' ? 0x4a4844 : 0xf5efe6,
-          transparent: walkSpace !== 'parking',
-          opacity: walkSpace === 'parking' ? 1 : 0.45,
+          color: walkSpace === 'parking' ? 0x4a4844 : 0xe8e0d4,
           side: THREE.DoubleSide,
         }),
       );
@@ -263,7 +266,8 @@ export class RoomScene {
       this.roomGroup.add(ceil);
     }
 
-    this.addInteriorWalls(this.store.state.interiorWalls, h, zones);
+    this.addInteriorWalls(this.store.state.interiorWalls, h, zones, volumes);
+    this.addOpeningLintel(doors, volumes, h);
     if (walkSpace === 'unit') this.addWindows(w, l, h);
     for (const z of zones) addZoneFixtures(this.roomGroup, z);
     const corr = volumes.find((v) => v.kind === 'corridor');
@@ -283,17 +287,18 @@ export class RoomScene {
     space: string,
   ): void {
     for (const v of volumes) {
+      if (v.kind === 'parking') continue;
+      const stair = v.kind === 'stairs';
+      const ch = stair ? Math.max(h, 6.15) : h;
       const ceil = new THREE.Mesh(
         new THREE.PlaneGeometry(cmToM(v.w), cmToM(v.l)),
         new THREE.MeshStandardMaterial({
-          color: space === 'parking' ? 0x4a4844 : 0xf5efe6,
-          transparent: true,
-          opacity: 0.45,
+          color: space === 'parking' || v.kind === 'parking' ? 0x4a4844 : 0xe8e0d4,
           side: THREE.DoubleSide,
         }),
       );
       ceil.rotation.x = Math.PI / 2;
-      ceil.position.set(cmToM(v.x + v.w / 2), h, cmToM(v.z + v.l / 2));
+      ceil.position.set(cmToM(v.x + v.w / 2), ch, cmToM(v.z + v.l / 2));
       this.roomGroup.add(ceil);
     }
   }
@@ -324,6 +329,7 @@ export class RoomScene {
       this.roomGroup.add(floor);
     } else {
       for (const v of volumes) {
+        if (v.kind === 'parking') continue;
         const mat = v.kind === 'apt' ? parquet : conc;
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cmToM(v.w), cmToM(v.l)), mat);
         mesh.rotation.x = -Math.PI / 2;
@@ -392,7 +398,37 @@ export class RoomScene {
     void tile;
   }
 
-  private addInteriorWalls(walls: InteriorWall[], heightM: number, zones: Zone[]): void {
+  private addOpeningLintel(
+    doors: DoorDef[],
+    volumes: { x: number; z: number; w: number; l: number; kind: string }[],
+    heightM: number,
+  ): void {
+    const conc = matFromTex(concreteTexture(), 4, 2);
+    for (const d of doors) {
+      const stair = volumes.some(
+        (v) =>
+          v.kind === 'stairs' &&
+          d.x >= v.x - 20 &&
+          d.x <= v.x + v.w + 20 &&
+          d.z >= v.z - 20 &&
+          d.z <= v.z + v.l + 20,
+      );
+      const top = stair ? Math.max(heightM, 6.15) : heightM;
+      const lintelH = Math.max(0.2, top - 2.15);
+      const w = d.axis === 'x' ? cmToM(d.width) : 0.16;
+      const l = d.axis === 'z' ? cmToM(d.width) : 0.16;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, lintelH, l), conc);
+      mesh.position.set(cmToM(d.x), 2.15 + lintelH / 2, cmToM(d.z));
+      this.roomGroup.add(mesh);
+    }
+  }
+
+  private addInteriorWalls(
+    walls: InteriorWall[],
+    heightM: number,
+    zones: Zone[],
+    volumes: { x: number; z: number; w: number; l: number; kind: string }[] = [],
+  ): void {
     const paper = matFromTex(wallpaperTexture('#efe6d4', '#e0d4bc'), 3, 2);
     const tile = matFromTex(bathTileTexture(), 4, 3);
     const wet = (x: number, z: number) => {
@@ -426,12 +462,19 @@ export class RoomScene {
 
       for (const s of segs) {
         if (s.dx < 4 && s.dz < 4) continue;
+        const mx = s.x + s.dx / 2;
+        const mz = s.z + s.dz / 2;
+        const inStair = volumes.some(
+          (v) =>
+            v.kind === 'stairs' && mx >= v.x && mx <= v.x + v.w && mz >= v.z && mz <= v.z + v.l,
+        );
+        const hh = inStair ? Math.max(heightM, 6.15) : heightM;
         const ww = s.dx ? cmToM(s.dx) : t(wall);
         const dd = s.dz ? cmToM(s.dz) : t(wall);
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(ww, heightM, dd), matFor(s.x + 4, s.z + 4));
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(ww, hh, dd), matFor(s.x + 4, s.z + 4));
         mesh.position.set(
           cmToM(s.x) + (s.dx ? ww / 2 : 0),
-          heightM / 2,
+          hh / 2,
           cmToM(s.z) + (s.dz ? dd / 2 : 0),
         );
         mesh.castShadow = true;
@@ -550,17 +593,18 @@ export class RoomScene {
     const w = cmToM(st.w);
     const l = cmToM(st.l);
     const y = stairSurfaceY(xM, zM, st);
-    const south = lz > l - 1.05;
+    const south = lz > l - 0.85;
     const lang = this.store.state.lang;
     const floor = this.store.state.walkFloor;
     if (south && lx > w * 0.55 && y > 2.35) {
       if (floor >= this.store.state.building.floors) return;
-      this.prompt = t(lang, 'walk.stairUp', { n: floor + 1 });
+      this.prompt = t(lang, 'walk.stairUp', { n: floor === 0 ? 1 : floor + 1 });
       this.portalCool = 1.6;
       this.store.climbStairs(1);
       return;
     }
-    if (south && lx < w * 0.45 && y < 0.55) {
+    if (floor === 0) return;
+    if (south && lx < w * 0.45 && y < 0.35) {
       this.prompt = floor === 1 ? t(lang, 'walk.toParking') : t(lang, 'walk.stairDown', { n: floor - 1 });
       this.portalCool = 1.6;
       this.store.climbStairs(-1);
@@ -757,6 +801,7 @@ export class RoomScene {
         if (this.fps.isLocked) this.fps.unlock();
       } else if (!inEl && this.cabinHold) {
         this.cabinHold = false;
+        if (this.store.state.walkMode && !this.fps.isLocked) this.fps.lock();
       }
       const loc = this.store.walkLocation(resolved.x, resolved.z);
       const door = this.walkPrompt();
