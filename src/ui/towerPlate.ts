@@ -1,5 +1,6 @@
 import { unitsOnFloor } from '../building/generate';
 import type { Building } from '../building/types';
+import { t } from '../i18n';
 import type { Lang } from '../types';
 
 export function renderFloorPlate(
@@ -31,6 +32,31 @@ export function renderFloorPlate(
   coreLabel.setAttribute('class', 'plate-core-label');
   coreLabel.textContent = lang === 'uz' ? 'lift' : 'лифт';
   svg.append(coreLabel);
+
+  if (floor === 0) {
+    const park = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    park.setAttribute('x', '110');
+    park.setAttribute('y', '36');
+    park.setAttribute('class', 'plate-num');
+    park.textContent = t(lang, 'hud.parking');
+    svg.append(park);
+    const stairBox = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    stairBox.setAttribute('x', '8');
+    stairBox.setAttribute('y', '62');
+    stairBox.setAttribute('width', '62');
+    stairBox.setAttribute('height', '44');
+    stairBox.setAttribute('rx', '3');
+    stairBox.setAttribute('class', 'plate-core');
+    svg.append(stairBox);
+    const stairLab = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    stairLab.setAttribute('x', '39');
+    stairLab.setAttribute('y', '88');
+    stairLab.setAttribute('class', 'plate-core-label');
+    stairLab.textContent = t(lang, 'hud.stairs');
+    svg.append(stairLab);
+    host.append(svg);
+    return;
+  }
 
   const cells: Array<{ code: string; x: number; y: number; w: number; h: number }> = [
     { code: 'A', x: 8, y: 8, w: 66, h: 50 },

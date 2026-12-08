@@ -395,6 +395,44 @@ label {
   transform: translateX(-50%) translateY(0);
 }
 
+.walk-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+}
+
+.walk-crosshair.visible {
+  opacity: 1;
+}
+
+.walk-crosshair::before,
+.walk-crosshair::after {
+  content: "";
+  position: absolute;
+  background: rgba(243, 234, 220, 0.9);
+  box-shadow: 0 0 0 1px rgba(28, 20, 16, 0.35);
+}
+
+.walk-crosshair::before {
+  left: 6px;
+  top: 0;
+  width: 2px;
+  height: 14px;
+}
+
+.walk-crosshair::after {
+  left: 0;
+  top: 6px;
+  width: 14px;
+  height: 2px;
+}
+
 .walk-loc {
   position: absolute;
   top: 2.4rem;

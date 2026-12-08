@@ -91,6 +91,9 @@ export class RoomScene {
     this.orbit.target.set(1.5, 0.8, 2);
 
     this.fps = new PointerLockControls(this.camera, this.renderer.domElement);
+    this.renderer.domElement.addEventListener('click', () => {
+      if (this.store.state.walkMode && !this.cabinHold && !this.fps.isLocked) this.fps.lock();
+    });
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);

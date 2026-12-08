@@ -127,6 +127,7 @@ async function boot(): Promise<void> {
   const viewLabel = el('div', { className: 'pane-label' });
   const emptyCta = el('div', { className: 'empty-cta' });
   const walkBanner = el('div', { className: 'walk-banner' });
+  const crosshair = el('div', { className: 'walk-crosshair', 'aria-hidden': 'true' });
   const locHud = el('div', { className: 'walk-loc' });
   const locTitle = el('div', { className: 'walk-loc-title' });
   const locDetail = el('div', { className: 'walk-loc-detail' });
@@ -207,7 +208,7 @@ async function boot(): Promise<void> {
   const toasts = new ToastStack(toastRoot);
   const plan = new CanvasPlan(canvas, store);
   const scene = new RoomScene(sceneRoot, store);
-  sceneRoot.append(locHud, walkBanner, mapWrap, elevPanel);
+  sceneRoot.append(locHud, walkBanner, crosshair, mapWrap, elevPanel);
   const mini = new MiniMap(mapCanvas, store);
   mini.resize();
 
@@ -240,6 +241,7 @@ async function boot(): Promise<void> {
     enterBtn.hidden = on;
     exitBtn.hidden = !on;
     walkBanner.classList.toggle('visible', on);
+    crosshair.classList.toggle('visible', on);
     locHud.classList.toggle('visible', on);
     mapWrap.classList.toggle('visible', on);
     if (!on) elevPanel.classList.remove('visible');
@@ -272,7 +274,7 @@ async function boot(): Promise<void> {
       btn.append(
         document.createTextNode(item.name[store.state.lang]),
         el('small', {
-          text: `${item.defaultSize.width}×${item.defaultSize.height}×${item.defaultSize.length}`,
+          text: `${item.defaultSize.width}×${item.defaultSize.height}×${item.defaultSize.length} ${t(store.state.lang, 'cm')}`,
         }),
       );
       btn.addEventListener('click', () => store.setPickerCatalog(item.id));
@@ -341,7 +343,8 @@ async function boot(): Promise<void> {
     const pBtn = el('button', {
       type: 'button',
       className: `floor-btn${selectedFloor === 0 ? ' active' : ''}`,
-      text: 'P',
+      text: t(lang, 'elev.park'),
+      title: t(lang, 'hud.parking'),
     });
     pBtn.addEventListener('click', () => store.setFloor(0));
     floorStrip.append(pBtn);

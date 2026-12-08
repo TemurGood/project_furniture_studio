@@ -230,6 +230,18 @@ export class CanvasPlan {
         else ctx.lineTo(hx, hz + (d.width * scale) / 2);
       }
       ctx.stroke();
+      if (d.kind === 'unit' && d.label) {
+        const name = d.label[lang];
+        if (name) {
+          ctx.fillStyle = 'rgba(28, 20, 16, 0.7)';
+          ctx.font = '10px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const ox = d.axis === 'x' ? 0 : 10;
+          const oz = d.axis === 'x' ? (d.z < 40 ? 10 : -10) : 0;
+          ctx.fillText(name, hx + ox, hz + oz);
+        }
+      }
     }
 
     // Room outline
