@@ -10,11 +10,24 @@ import { downloadOrderJson, buildOrder, submitOrder } from './ui/orders';
 import { renderFloorPlate } from './ui/towerPlate';
 import { facadeLabel } from './building/generate';
 import { roomsLabel } from './building/layouts';
+import type { ApartmentSale } from './building/types';
 
 async function loadCatalog(): Promise<CatalogFile> {
   const res = await fetch('/data/catalog.json');
   if (!res.ok) throw new Error('Failed to load catalog');
   return res.json();
+}
+
+async function loadApartments(): Promise<ApartmentSale[]> {
+  const res = await fetch('/apartments.json');
+  if (!res.ok) throw new Error('Failed to load apartments');
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
+
+function formatPriceSum(price: number, lang: 'ru' | 'uz'): string {
+  const formatted = price.toLocaleString(lang === 'uz' ? 'uz-UZ' : 'ru-RU');
+  return lang === 'uz' ? `${formatted} so'm` : `${formatted} сум`;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -51,8 +64,8 @@ function numInput(id: string, value: number, min = 1, max = 2000): HTMLInputElem
 }
 
 async function boot(): Promise<void> {
-  const catalog = await loadCatalog();
-  const store = new Store(catalog.items);
+  const [catalog, sales] = await Promise.all([loadCatalog(), loadApartments()]);
+  const store = new Store(catalog.items, sales);
   const maybeRoot = document.querySelector('#app');
   if (!maybeRoot) throw new Error('#app missing');
   const root: HTMLElement = maybeRoot as HTMLElement;
@@ -376,6 +389,20 @@ async function boot(): Promise<void> {
           text: `${t(lang, 'tower.facade')}: ${facadeLabel(unit.slot.facades, lang)}`,
         }),
       );
+      if (unit.price != null && unit.status) {
+        unitMeta.append(
+          el('div', {
+            className: 'unit-line',
+            text: `${t(lang, 'tower.price')}: ${formatPriceSum(unit.price, lang)}`,
+          }),
+          el('div', {
+            className: 'unit-line muted',
+            text: `${t(lang, 'tower.status')}: ${
+              unit.status === 'продана' ? t(lang, 'tower.status.sold') : t(lang, 'tower.status.sale')
+            }`,
+          }),
+        );
+      }
     }
   }
 
