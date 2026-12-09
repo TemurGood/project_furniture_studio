@@ -1,11 +1,8 @@
 {
   "mcpServers": {
     "github": {
-      "command": "bash",
-      "args": ["scripts/github-mcp.sh"],
-      "env": {
-        "GITHUB_ACCESS_TOKEN": "${env:GITHUB_ACCESS_TOKEN}"
-      }
+      "command": "C:\\Program Files\\Git\\bin\\bash.exe",
+      "args": ["scripts/github-mcp.sh"]
     }
   }
 }
