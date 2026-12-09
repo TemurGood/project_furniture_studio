@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const ORDERS_DIR = path.resolve(rootDir, 'orders');
 const ORDERS_FILE = path.join(ORDERS_DIR, 'orders.json');
+const APARTMENTS_FILE = path.join(rootDir, 'apartments.json');
 
 function ensureOrdersFile(): unknown[] {
   if (!fs.existsSync(ORDERS_DIR)) {
@@ -22,6 +23,29 @@ function ensureOrdersFile(): unknown[] {
   } catch {
     return [];
   }
+}
+
+function localApartmentsApi(): Plugin {
+  return {
+    name: 'local-apartments-json',
+    configureServer(server) {
+      server.middlewares.use('/apartments.json', (_req, res, next) => {
+        try {
+          const raw = fs.readFileSync(APARTMENTS_FILE, 'utf8');
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(raw);
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+    closeBundle() {
+      const distFile = path.join(rootDir, 'dist', 'apartments.json');
+      fs.mkdirSync(path.dirname(distFile), { recursive: true });
+      fs.copyFileSync(APARTMENTS_FILE, distFile);
+    },
+  };
 }
 
 function localOrdersApi(): Plugin {
@@ -75,7 +99,7 @@ function localOrdersApi(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [localOrdersApi()],
+  plugins: [localApartmentsApi(), localOrdersApi()],
   server: {
     port: 5173,
   },

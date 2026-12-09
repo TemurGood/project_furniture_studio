@@ -10,3 +10,5 @@ orders/orders.json
 .env
 .env.*
 !.env.example
+.mcp.json
+booking.json

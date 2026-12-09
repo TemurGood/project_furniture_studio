@@ -12,7 +12,7 @@ import { findPlace } from './collide/findPlace';
 import { footprint, nextRotation } from './collide/aabb';
 import { cmToM, snapCm, uid } from './units';
 import { loadLang, saveLang, t } from './i18n';
-import type { ApartmentUnit, Building, Facade, InteriorWall, Zone } from './building/types';
+import type { ApartmentSale, ApartmentUnit, Building, Facade, InteriorWall, Zone } from './building/types';
 import { generateBuilding, mulberry } from './building/generate';
 import { type DoorDef, type WalkSpaceKind } from './building/doors';
 import { restagePlacements } from './building/restage';
@@ -59,9 +59,9 @@ export class Store {
   state: AppState;
   private listeners = new Set<Listener>();
 
-  constructor(catalog: CatalogItem[]) {
+  constructor(catalog: CatalogItem[], sales: ApartmentSale[] = []) {
     const first = catalog[0];
-    const building = generateBuilding();
+    const building = generateBuilding(sales);
     const firstUnit = building.units[0]!;
     this.state = {
       lang: loadLang(),

@@ -1,5 +1,5 @@
 import { buildLayout } from './layouts';
-import type { ApartmentUnit, Building, Facade, RoomCount, UnitSlot } from './types';
+import type { ApartmentSale, ApartmentUnit, Building, Facade, RoomCount, UnitSlot } from './types';
 
 export const BUILDING_FLOORS = 16;
 
@@ -29,7 +29,8 @@ function pickRooms(floor: number, slot: UnitSlot, rnd: () => number): RoomCount 
   return rnd() < 0.42 ? 2 : 1;
 }
 
-export function generateBuilding(): Building {
+export function generateBuilding(sales: ApartmentSale[] = []): Building {
+  const byNumber = new Map(sales.map((s) => [s.number, s]));
   const units: ApartmentUnit[] = [];
   for (let floor = 1; floor <= BUILDING_FLOORS; floor++) {
     SLOTS.forEach((slot, idx) => {
@@ -38,6 +39,7 @@ export function generateBuilding(): Building {
       const variant = rnd() < 0.5 ? 0 : 1;
       const layout = buildLayout(rooms, slot.corner, variant, slot.facades);
       const number = `${floor}${String(idx + 1).padStart(2, '0')}`;
+      const sale = byNumber.get(number);
       units.push({
         id: `${floor}-${slot.code}`,
         number,
@@ -45,7 +47,9 @@ export function generateBuilding(): Building {
         slot,
         rooms,
         layout,
-        areaM2: layout.areaM2,
+        areaM2: sale?.area ?? layout.areaM2,
+        price: sale?.price,
+        status: sale?.status,
       });
     });
   }

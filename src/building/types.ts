@@ -51,6 +51,17 @@ export interface UnitSlot {
   row: number;
 }
 
+export type ApartmentSaleStatus = 'в продаже' | 'продана';
+
+export interface ApartmentSale {
+  number: string;
+  rooms: number;
+  area: number;
+  floor: number;
+  price: number;
+  status: ApartmentSaleStatus;
+}
+
 export interface ApartmentUnit {
   id: string;
   number: string;
@@ -59,6 +70,8 @@ export interface ApartmentUnit {
   rooms: RoomCount;
   layout: ApartmentLayout;
   areaM2: number;
+  price?: number;
+  status?: ApartmentSaleStatus;
 }
 
 export interface Building {
