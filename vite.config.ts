@@ -7,6 +7,7 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const ORDERS_DIR = path.resolve(rootDir, 'orders');
 const ORDERS_FILE = path.join(ORDERS_DIR, 'orders.json');
 const APARTMENTS_FILE = path.join(rootDir, 'apartments.json');
+const BOOKING_FILE = path.join(rootDir, 'booking.json');
 
 function ensureOrdersFile(): unknown[] {
   if (!fs.existsSync(ORDERS_DIR)) {
@@ -44,6 +45,41 @@ function localApartmentsApi(): Plugin {
       const distFile = path.join(rootDir, 'dist', 'apartments.json');
       fs.mkdirSync(path.dirname(distFile), { recursive: true });
       fs.copyFileSync(APARTMENTS_FILE, distFile);
+    },
+  };
+}
+
+function readBookingJson(): string {
+  if (!fs.existsSync(BOOKING_FILE)) return '[]\n';
+  try {
+    const raw = fs.readFileSync(BOOKING_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return '[]\n';
+    return `${JSON.stringify(parsed)}\n`;
+  } catch {
+    return '[]\n';
+  }
+}
+
+function localBookingApi(): Plugin {
+  return {
+    name: 'local-booking-json',
+    configureServer(server) {
+      server.middlewares.use('/booking.json', (_req, res, next) => {
+        try {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(readBookingJson());
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+    closeBundle() {
+      const distFile = path.join(rootDir, 'dist', 'booking.json');
+      fs.mkdirSync(path.dirname(distFile), { recursive: true });
+      fs.writeFileSync(distFile, readBookingJson(), 'utf8');
     },
   };
 }
@@ -99,12 +135,18 @@ function localOrdersApi(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [localApartmentsApi(), localOrdersApi()],
+  plugins: [localApartmentsApi(), localBookingApi(), localOrdersApi()],
   server: {
     port: 5173,
   },
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
+    rollupOptions: {
+      input: {
+        main: path.join(rootDir, 'index.html'),
+        bookings: path.join(rootDir, 'bookings.html'),
+      },
+    },
   },
 });

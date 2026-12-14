@@ -162,6 +162,7 @@ async function boot(): Promise<void> {
     el('header', { className: 'chrome' }, [
       el('div', { className: 'brand-block' }, [brand, tagline]),
       el('div', { className: 'chrome-actions' }, [
+        el('a', { className: 'ghost-link', href: '/bookings.html', text: 'Заявки на показ' }),
         el('div', { className: 'lang-toggle' }, [langRu, langUz]),
         heightLabel,
         enterBtn,
