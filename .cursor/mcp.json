@@ -3,6 +3,12 @@
     "github": {
       "command": "C:\\Program Files\\Git\\bin\\bash.exe",
       "args": ["scripts/github-mcp.sh"]
+    },
+    "novostroyka": {
+      "url": "http://localhost:3001/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MCP_TOKEN}"
+      }
     }
   }
 }
